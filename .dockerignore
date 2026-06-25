@@ -1,0 +1,12 @@
+node_modules/
+**/node_modules/
+*.exe
+.git/
+.vscode/
+.idea/
+docs/
+pocketplay-server/data/uploads/
+pocketplay-server/data/*.db
+pocketplay-server/data/*.db-journal
+pocketplay-server/data/*.db-wal
+pocketplay-web/dist/

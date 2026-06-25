@@ -1,0 +1,21 @@
+services:
+  pocketplay:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pocketplay
+    ports:
+      - "8080:8080"
+    volumes:
+      - pocketplay_data:/app/data
+    environment:
+      - PORT=8080
+      - DB_PATH=data/pocketplay.db
+      - UPLOAD_DIR=data/uploads
+      - SITE_NAME=PocketPlay
+      - ACCESS_MODE=public
+      - JWT_SECRET=change-this-secret-in-production
+    restart: unless-stopped
+
+volumes:
+  pocketplay_data:
