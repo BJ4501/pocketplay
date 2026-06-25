@@ -1,0 +1,424 @@
+package handlers
+
+import (
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"pocketplay-server/config"
+	"pocketplay-server/database"
+	"pocketplay-server/models"
+	"pocketplay-server/utils"
+
+	"github.com/gin-gonic/gin"
+	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
+)
+
+// loginFailureDelay 是登录失败的固定延迟时间，用于减缓在线密码爆破。
+// 对所有失败路径（用户不存在 / 密码错误）统一延迟，避免时序探测出用户名是否存在。
+const loginFailureDelay = 1 * time.Second
+
+type AuthHandler struct {
+	cfg *config.Config
+}
+
+func NewAuthHandler(cfg *config.Config) *AuthHandler {
+	return &AuthHandler{cfg: cfg}
+}
+
+// =============================================================================
+// 认证相关 Handler
+// =============================================================================
+
+type LoginRequest struct {
+	Username string `json:"username" binding:"required"`
+	Password string `json:"password" binding:"required"`
+}
+
+func (h *AuthHandler) Login(c *gin.Context) {
+	var req LoginRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		utils.BadRequest(c, "请输入用户名和密码")
+		return
+	}
+
+	var user models.User
+	if err := database.DB.Where("username = ?", req.Username).First(&user).Error; err != nil {
+		time.Sleep(loginFailureDelay)
+		utils.Unauthorized(c, "用户名或密码错误")
+		return
+	}
+
+	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(req.Password)); err != nil {
+		time.Sleep(loginFailureDelay)
+		utils.Unauthorized(c, "用户名或密码错误")
+		return
+	}
+
+	token, err := utils.GenerateToken(user.ID, user.Username, user.Role, h.cfg.JWTSecret, h.cfg.TokenExpireHours)
+	if err != nil {
+		utils.InternalError(c, "生成Token失败")
+		return
+	}
+
+	utils.Success(c, gin.H{
+		"token":    token,
+		"user_id":  user.ID,
+		"username": user.Username,
+		"role":     user.Role,
+	})
+}
+
+func (h *AuthHandler) GetCurrentUser(c *gin.Context) {
+	userID, _ := c.Get("user_id")
+	username, _ := c.Get("username")
+	role, _ := c.Get("role")
+
+	utils.Success(c, gin.H{
+		"user_id":  userID,
+		"username": username,
+		"role":     role,
+	})
+}
+
+type ChangePasswordRequest struct {
+	OldPassword string `json:"old_password" binding:"required"`
+	NewPassword string `json:"new_password" binding:"required,min=6"`
+}
+
+func (h *AuthHandler) ChangePassword(c *gin.Context) {
+	userID, _ := c.Get("user_id")
+
+	var req ChangePasswordRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		utils.BadRequest(c, "新密码至少6位")
+		return
+	}
+
+	var user models.User
+	if err := database.DB.First(&user, userID).Error; err != nil {
+		utils.NotFound(c, "用户不存在")
+		return
+	}
+
+	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(req.OldPassword)); err != nil {
+		utils.BadRequest(c, "旧密码错误")
+		return
+	}
+
+	hashed, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
+	if err != nil {
+		utils.InternalError(c, "密码加密失败")
+		return
+	}
+
+	user.Password = string(hashed)
+	database.DB.Save(&user)
+
+	utils.Success(c, nil)
+}
+
+// =============================================================================
+// 文件服务 Handler（APK 下载 + 图标）
+// =============================================================================
+
+// sanitizeFilename 清理文件名中的特殊字符，防止 Content-Disposition 头注入
+func sanitizeFilename(name string) string {
+	return strings.Map(func(r rune) rune {
+		if r == '"' || r == '\\' || r == '\n' || r == '\r' || r == ';' {
+			return -1
+		}
+		return r
+	}, name)
+}
+
+// ServeFile 通过版本 ID 提供 APK 文件下载。
+// 即便 FilePath 来自数据库（理论上可信），也强制做一次根目录前缀校验，
+// 与图标接口对齐，杜绝数据被异常写入后导致的任意文件读取风险。
+func ServeFile(c *gin.Context) {
+	versionID, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		utils.BadRequest(c, "无效的版本ID")
+		return
+	}
+
+	cfg := c.MustGet("config").(*config.Config)
+
+	var version models.AppVersion
+	if err := database.DB.First(&version, versionID).Error; err != nil {
+		utils.NotFound(c, "版本不存在")
+		return
+	}
+
+	apkRoot := filepath.Join(cfg.UploadDir, utils.ApkSubDir)
+	safePath, perr := utils.EnsureInside(apkRoot, version.FilePath)
+	if perr != nil {
+		log.Printf("ServeFile: illegal path %q: %v", version.FilePath, perr)
+		utils.BadRequest(c, "非法文件路径")
+		return
+	}
+
+	if _, err := os.Stat(safePath); os.IsNotExist(err) {
+		utils.NotFound(c, "文件不存在")
+		return
+	}
+
+	// 原子自增下载计数，避免并发下的 lost update（不属于安全问题但顺手修一下）
+	database.DB.Model(&models.AppVersion{}).
+		Where("id = ?", version.ID).
+		UpdateColumn("downloads", gorm.Expr("downloads + 1"))
+
+	safeName := sanitizeFilename(filepath.Base(safePath))
+	c.Header("Content-Disposition", "attachment; filename=\""+safeName+"\"")
+	c.Header("Content-Type", "application/vnd.android.package-archive")
+	c.File(safePath)
+}
+
+// ServeAppIcon 提供应用默认图标（从 App 的 icon_path 字段获取）
+func ServeAppIcon(c *gin.Context) {
+	appID, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		utils.BadRequest(c, "无效的应用ID")
+		return
+	}
+
+	cfg := c.MustGet("config").(*config.Config)
+
+	var app models.App
+	if err := database.DB.First(&app, appID).Error; err != nil {
+		utils.NotFound(c, "应用不存在")
+		return
+	}
+
+	if app.IconPath == "" {
+		// 返回默认图标
+		defaultIcon := filepath.Join(cfg.UploadDir, "default-icon.svg")
+		c.File(defaultIcon)
+		return
+	}
+
+	iconRoot := filepath.Join(cfg.UploadDir, utils.IconSubDir)
+	safePath, perr := utils.EnsureInside(iconRoot, app.IconPath)
+	if perr != nil {
+		log.Printf("ServeAppIcon: illegal path %q: %v", app.IconPath, perr)
+		utils.BadRequest(c, "非法图标路径")
+		return
+	}
+
+	c.File(safePath)
+}
+
+// ServeVersionIcon 提供指定版本图标
+func ServeVersionIcon(c *gin.Context) {
+	versionID, err := strconv.Atoi(c.Param("versionId"))
+	if err != nil {
+		utils.BadRequest(c, "无效的版本ID")
+		return
+	}
+
+	cfg := c.MustGet("config").(*config.Config)
+
+	var version models.AppVersion
+	if err := database.DB.First(&version, versionID).Error; err != nil {
+		utils.NotFound(c, "版本不存在")
+		return
+	}
+
+	if version.IconPath == "" {
+		c.File(filepath.Join(cfg.UploadDir, "default-icon.svg"))
+		return
+	}
+
+	iconRoot := filepath.Join(cfg.UploadDir, utils.IconSubDir)
+	safePath, perr := utils.EnsureInside(iconRoot, version.IconPath)
+	if perr != nil {
+		log.Printf("ServeVersionIcon: illegal path %q: %v", version.IconPath, perr)
+		utils.BadRequest(c, "非法图标路径")
+		return
+	}
+
+	c.File(safePath)
+}
+
+// =============================================================================
+// 系统设置 Handler
+// =============================================================================
+
+// GetPublicSettings 返回公开的系统配置（无需认证）
+func GetPublicSettings(c *gin.Context) {
+	accessMode := database.GetSetting(utils.SettingAccessMode, utils.DefaultAccessMode)
+	siteName := database.GetSetting(utils.SettingSiteName, utils.DefaultSiteName)
+
+	utils.Success(c, gin.H{
+		"site_name":   siteName,
+		"access_mode": accessMode,
+	})
+}
+
+// UpdateSettings 更新系统配置（管理员专属）
+type UpdateSettingsRequest struct {
+	SiteName      *string `json:"site_name"`
+	AccessMode    *string `json:"access_mode"`
+	UploadMaxSize *int64  `json:"upload_max_size"` // 单位字节
+}
+
+// uploadMaxSizeUpperBound 允许设置的上传上限的硬性最大值（10 GiB），防止误填导致磁盘耗尽
+const uploadMaxSizeUpperBound int64 = 10 * 1024 * 1024 * 1024
+
+func UpdateSettings(c *gin.Context) {
+	var req UpdateSettingsRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		utils.BadRequest(c, "无效的请求参数")
+		return
+	}
+
+	if req.SiteName != nil {
+		database.SetSetting(utils.SettingSiteName, *req.SiteName)
+	}
+	if req.AccessMode != nil {
+		if *req.AccessMode != utils.AccessModePublic && *req.AccessMode != utils.AccessModeLoginRequired {
+			utils.BadRequest(c, "访问模式只能是 public 或 login_required")
+			return
+		}
+		database.SetSetting(utils.SettingAccessMode, *req.AccessMode)
+	}
+	if req.UploadMaxSize != nil {
+		if *req.UploadMaxSize <= 0 || *req.UploadMaxSize > uploadMaxSizeUpperBound {
+			utils.BadRequest(c, "上传上限必须在 1 字节 ~ 10 GiB 之间")
+			return
+		}
+		database.SetSetting(utils.SettingUploadMaxSize, strconv.FormatInt(*req.UploadMaxSize, 10))
+	}
+
+	uploadMaxStr := database.GetSetting(utils.SettingUploadMaxSize, utils.DefaultUploadMaxSize)
+	uploadMax, _ := strconv.ParseInt(uploadMaxStr, 10, 64)
+
+	utils.Success(c, gin.H{
+		"site_name":       database.GetSetting(utils.SettingSiteName, utils.DefaultSiteName),
+		"access_mode":     database.GetSetting(utils.SettingAccessMode, utils.DefaultAccessMode),
+		"upload_max_size": uploadMax,
+	})
+}
+
+// =============================================================================
+// 用户管理 Handler（管理员专属）
+// =============================================================================
+
+func ListUsers(c *gin.Context) {
+	var users []models.User
+	if err := database.DB.Order("created_at desc").Find(&users).Error; err != nil {
+		utils.InternalError(c, "获取用户列表失败")
+		return
+	}
+	utils.Success(c, users)
+}
+
+type CreateUserRequest struct {
+	Username string `json:"username" binding:"required,min=3"`
+	Password string `json:"password" binding:"required,min=6"`
+	Role     string `json:"role"`
+}
+
+func CreateUser(c *gin.Context) {
+	var req CreateUserRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		utils.BadRequest(c, "用户名至少3位，密码至少6位")
+		return
+	}
+
+	if req.Role == "" {
+		req.Role = utils.RoleUser
+	}
+	if req.Role != utils.RoleAdmin && req.Role != utils.RoleUser {
+		utils.BadRequest(c, "角色只能是 admin 或 user")
+		return
+	}
+
+	// 检查用户名是否已存在
+	var existing models.User
+	if database.DB.Where("username = ?", req.Username).First(&existing).Error == nil {
+		utils.BadRequest(c, "用户名已存在")
+		return
+	}
+
+	hashed, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	if err != nil {
+		utils.InternalError(c, "密码加密失败")
+		return
+	}
+
+	user := models.User{
+		Username: req.Username,
+		Password: string(hashed),
+		Role:     req.Role,
+	}
+	if err := database.DB.Create(&user).Error; err != nil {
+		utils.InternalError(c, "创建用户失败")
+		return
+	}
+
+	utils.Success(c, user)
+}
+
+func DeleteUser(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		utils.BadRequest(c, "无效的用户ID")
+		return
+	}
+
+	// 防止删除自己
+	currentUserID, _ := c.Get("user_id")
+	if uint(id) == currentUserID.(uint) {
+		utils.BadRequest(c, "不能删除自己")
+		return
+	}
+
+	// 防止删除最后一个管理员，避免系统失管
+	var target models.User
+	if err := database.DB.First(&target, id).Error; err != nil {
+		utils.NotFound(c, "用户不存在")
+		return
+	}
+	if target.Role == utils.RoleAdmin {
+		var adminCount int64
+		database.DB.Model(&models.User{}).Where("role = ?", utils.RoleAdmin).Count(&adminCount)
+		if adminCount <= 1 {
+			utils.BadRequest(c, "不能删除最后一个管理员")
+			return
+		}
+	}
+
+	if err := database.DB.Delete(&models.User{}, id).Error; err != nil {
+		utils.InternalError(c, "删除用户失败")
+		return
+	}
+	utils.Success(c, nil)
+}
+
+// =============================================================================
+// 种子数据
+// =============================================================================
+
+// SeedAdmin 创建默认管理员账号
+func SeedAdmin(cfg *config.Config) {
+	var count int64
+	database.DB.Model(&models.User{}).Count(&count)
+	if count == 0 {
+		hashed, _ := bcrypt.GenerateFromPassword([]byte("admin123"), bcrypt.DefaultCost)
+		database.DB.Create(&models.User{
+			Username: "admin",
+			Password: string(hashed),
+			Role:     utils.RoleAdmin,
+		})
+		log.Println("Default admin user created: admin / admin123 — 请及时修改默认密码")
+	}
+}
+
+// 确保标准 HTTP 响应类型可用
+var _ = http.StatusOK

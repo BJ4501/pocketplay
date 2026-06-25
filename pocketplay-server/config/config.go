@@ -1,0 +1,77 @@
+package config
+
+import (
+	"os"
+	"strconv"
+)
+
+type Config struct {
+	Port             string
+	DBPath           string
+	JWTSecret        string
+	UploadDir        string
+	SiteName         string // 初始默认值，运行时由 DB settings 覆盖
+	AccessMode       string // 初始默认值，运行时由 DB settings 覆盖
+	TokenExpireHours int
+	DebugAPK         bool
+	MaxUploadSize    int64 // 单位字节
+}
+
+func Load() *Config {
+	return &Config{
+		Port:             getEnv("PORT", "8080"),
+		DBPath:           getEnv("DB_PATH", "data/pocketplay.db"),
+		// JWT_SECRET 为空时，启动阶段会优先读取 DB 中的 jwt_secret，
+		// 若仍为空则随机生成并持久化到 settings 表（详见 database.ResolveJWTSecret）。
+		JWTSecret:        getEnv("JWT_SECRET", ""),
+		UploadDir:        getEnv("UPLOAD_DIR", "data/uploads"),
+		SiteName:         getEnv("SITE_NAME", "PocketPlay"),
+		AccessMode:       getEnv("ACCESS_MODE", "public"),
+		TokenExpireHours: getEnvInt("TOKEN_EXPIRE_HOURS", 72),
+		DebugAPK:         getEnvBool("DEBUG_APK", false),
+		MaxUploadSize:    getEnvInt64("MAX_UPLOAD_SIZE", 1073741824), // 1 GiB
+	}
+}
+
+func getEnv(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}
+
+func getEnvInt(key string, fallback int) int {
+	v := os.Getenv(key)
+	if v == "" {
+		return fallback
+	}
+	i, err := strconv.Atoi(v)
+	if err != nil {
+		return fallback
+	}
+	return i
+}
+
+func getEnvInt64(key string, fallback int64) int64 {
+	v := os.Getenv(key)
+	if v == "" {
+		return fallback
+	}
+	i, err := strconv.ParseInt(v, 10, 64)
+	if err != nil {
+		return fallback
+	}
+	return i
+}
+
+func getEnvBool(key string, fallback bool) bool {
+	v := os.Getenv(key)
+	if v == "" {
+		return fallback
+	}
+	b, err := strconv.ParseBool(v)
+	if err != nil {
+		return fallback
+	}
+	return b
+}

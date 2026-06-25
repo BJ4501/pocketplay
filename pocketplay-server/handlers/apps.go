@@ -1,0 +1,520 @@
+package handlers
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"io"
+	"log"
+	"os"
+	"path/filepath"
+	"strconv"
+	"time"
+
+	"pocketplay-server/config"
+	"pocketplay-server/database"
+	"pocketplay-server/models"
+	"pocketplay-server/services"
+	"pocketplay-server/utils"
+
+	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
+)
+
+type AppsHandler struct {
+	cfg *config.Config
+}
+
+func NewAppsHandler(cfg *config.Config) *AppsHandler {
+	return &AppsHandler{cfg: cfg}
+}
+
+// =============================================================================
+// 应用浏览 Handler
+// =============================================================================
+
+// ListApps returns all apps with their latest version info
+func (h *AppsHandler) ListApps(c *gin.Context) {
+	search := c.Query("search")
+	category := c.Query("category")
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
+
+	var apps []models.App
+	query := database.DB.Model(&models.App{}).
+		Preload("Versions", func(db *gorm.DB) *gorm.DB {
+			return db.Order("created_at desc")
+		})
+
+	if search != "" {
+		query = query.Where("name LIKE ? OR package_name LIKE ? OR description LIKE ?",
+			"%"+search+"%", "%"+search+"%", "%"+search+"%")
+	}
+	if category != "" {
+		query = query.Where("category = ?", category)
+	}
+
+	var total int64
+	query.Count(&total)
+
+	offset := (page - 1) * pageSize
+	if err := query.Offset(offset).Limit(pageSize).Order("created_at desc").Find(&apps).Error; err != nil {
+		utils.InternalError(c, "获取应用列表失败")
+		return
+	}
+
+	utils.Success(c, gin.H{
+		"apps":      apps,
+		"total":     total,
+		"page":      page,
+		"page_size": pageSize,
+	})
+}
+
+// GetApp returns a single app with all versions
+func (h *AppsHandler) GetApp(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		utils.BadRequest(c, "无效的应用ID")
+		return
+	}
+
+	var app models.App
+	if err := database.DB.Preload("Versions", func(db *gorm.DB) *gorm.DB {
+		return db.Order("created_at desc")
+	}).First(&app, id).Error; err != nil {
+		utils.NotFound(c, "应用不存在")
+		return
+	}
+
+	utils.Success(c, app)
+}
+
+// =============================================================================
+// APK 上传 Handler（管理员专属）
+// =============================================================================
+
+// UploadApk handles APK file upload and parsing.
+//
+// 安全要点：
+//   - 包名 / 版本名来自 APK 文件内容（攻击者可控），必须在拼接到磁盘路径前严格校验，
+//     防止目录穿越和任意文件写入。
+//   - 上传上限优先以数据库中 upload_max_size 为准，便于管理员热更新。
+//   - 数据库写入（App / Version / 默认版本）放在事务中，失败时统一回滚 + 清理已落盘文件。
+func (h *AppsHandler) UploadApk(c *gin.Context) {
+	file, err := c.FormFile("file")
+	if err != nil {
+		utils.BadRequest(c, "请选择APK文件")
+		return
+	}
+
+	// Validate file extension
+	ext := filepath.Ext(file.Filename)
+	if ext != ".apk" {
+		utils.BadRequest(c, "只支持.apk文件")
+		return
+	}
+
+	// Validate file size（优先读取 DB 中的 upload_max_size，未配置时回退到 cfg）
+	maxSize := currentMaxUploadSize(h.cfg)
+	if file.Size > maxSize {
+		maxMB := maxSize / (1024 * 1024)
+		utils.BadRequest(c, fmt.Sprintf("文件大小超过限制（最大%dMB）", maxMB))
+		return
+	}
+
+	// Save uploaded file to temp directory
+	timestamp := time.Now().UnixNano()
+	tempName := fmt.Sprintf("upload_%d.apk", timestamp)
+	tempPath := filepath.Join(h.cfg.UploadDir, utils.ApkSubDir, tempName)
+
+	if err := os.MkdirAll(filepath.Dir(tempPath), 0755); err != nil {
+		utils.InternalError(c, "创建上传目录失败")
+		return
+	}
+
+	if err := c.SaveUploadedFile(file, tempPath); err != nil {
+		utils.InternalError(c, "文件保存失败")
+		return
+	}
+
+	// Parse APK — 验证文件合法性（必须成功解析出关键字段）
+	apkInfo, err := services.ParseApk(tempPath)
+	if err != nil {
+		os.Remove(tempPath)
+		utils.BadRequest(c, fmt.Sprintf("APK解析失败: %v", err))
+		return
+	}
+	if apkInfo.PackageName == "" {
+		os.Remove(tempPath)
+		utils.BadRequest(c, "无法提取APK包名，文件可能不是合法的APK")
+		return
+	}
+
+	// === 安全校验：包名 / 版本名格式 ===
+	// 防止攻击者通过精心构造的 APK 让 packageName / versionName 包含路径穿越字符
+	if err := utils.ValidatePackageName(apkInfo.PackageName); err != nil {
+		os.Remove(tempPath)
+		utils.BadRequest(c, "包名不合法: "+err.Error())
+		return
+	}
+	safeVersionName, err := utils.SanitizePathSegment(apkInfo.VersionName)
+	if err != nil {
+		os.Remove(tempPath)
+		utils.BadRequest(c, "版本名不合法: "+err.Error())
+		return
+	}
+
+	// === 计算最终落盘路径并做越界校验 ===
+	apkRoot := filepath.Join(h.cfg.UploadDir, utils.ApkSubDir)
+	apkDir := filepath.Join(apkRoot, apkInfo.PackageName)
+	finalPath := filepath.Join(apkDir, fmt.Sprintf("%s.apk", safeVersionName))
+	if _, perr := utils.EnsureInside(apkRoot, finalPath); perr != nil {
+		os.Remove(tempPath)
+		utils.BadRequest(c, "拒绝越界路径")
+		return
+	}
+
+	if err := os.MkdirAll(apkDir, 0755); err != nil {
+		os.Remove(tempPath)
+		utils.InternalError(c, "创建应用目录失败")
+		return
+	}
+	if err := os.Rename(tempPath, finalPath); err != nil {
+		os.Remove(tempPath)
+		utils.InternalError(c, "文件落盘失败")
+		return
+	}
+
+	// 后续任何失败路径都需要清理 finalPath 和 iconPath
+	iconPath := ""
+	cleanupFiles := func() {
+		if finalPath != "" {
+			if rerr := os.Remove(finalPath); rerr != nil && !os.IsNotExist(rerr) {
+				log.Printf("UploadApk cleanup: remove apk %q: %v", finalPath, rerr)
+			}
+		}
+		if iconPath != "" {
+			if rerr := os.Remove(iconPath); rerr != nil && !os.IsNotExist(rerr) {
+				log.Printf("UploadApk cleanup: remove icon %q: %v", iconPath, rerr)
+			}
+		}
+	}
+
+	// Calculate SHA-256 hash
+	fileHash, err := computeFileHash(finalPath)
+	if err != nil {
+		log.Printf("Warning: failed to compute file hash for %s: %v", finalPath, err)
+		fileHash = ""
+	}
+
+	// Save icon（同样要保证落点位于 icons 子目录内）
+	rawIconPath, ierr := services.SaveIcon(h.cfg.UploadDir, apkInfo.PackageName, safeVersionName, apkInfo.IconData)
+	if ierr == nil && rawIconPath != "" {
+		iconsRoot := filepath.Join(h.cfg.UploadDir, utils.IconSubDir)
+		if _, perr := utils.EnsureInside(iconsRoot, rawIconPath); perr != nil {
+			log.Printf("UploadApk: icon path escaped icons root: %v", perr)
+			_ = os.Remove(rawIconPath)
+			iconPath = ""
+		} else {
+			iconPath = rawIconPath
+		}
+	}
+
+	// === 数据库操作放进事务，任一步失败统一回滚 ===
+	var (
+		app     models.App
+		version models.AppVersion
+	)
+	txErr := database.DB.Transaction(func(tx *gorm.DB) error {
+		result := tx.Where("package_name = ?", apkInfo.PackageName).First(&app)
+		if result.Error != nil {
+			app = models.App{
+				PackageName: apkInfo.PackageName,
+				Name:        apkInfo.AppName,
+				Category:    c.PostForm("category"),
+				IconPath:    iconPath,
+			}
+			if app.Name == "" {
+				app.Name = apkInfo.PackageName
+			}
+			if app.Category == "" {
+				app.Category = "其他"
+			}
+			if err := tx.Create(&app).Error; err != nil {
+				return fmt.Errorf("创建应用失败: %w", err)
+			}
+		}
+
+		// 同一 App 内 versionCode 唯一
+		var existingVer models.AppVersion
+		if tx.Where("app_id = ? AND version_code = ?", app.ID, apkInfo.VersionCode).First(&existingVer).Error == nil {
+			return errVersionExists{code: apkInfo.VersionCode}
+		}
+
+		version = models.AppVersion{
+			AppID:       app.ID,
+			VersionName: safeVersionName,
+			VersionCode: apkInfo.VersionCode,
+			FileSize:    file.Size,
+			FilePath:    finalPath,
+			FileHash:    fileHash,
+			IconPath:    iconPath,
+			MinSDK:      apkInfo.MinSDK,
+			TargetSDK:   apkInfo.TargetSDK,
+			Permissions: joinPermissions(apkInfo.Permissions),
+			ChangeLog:   c.PostForm("change_log"),
+		}
+		if err := tx.Create(&version).Error; err != nil {
+			return fmt.Errorf("创建版本失败: %w", err)
+		}
+
+		// 首个版本自动设为默认版本
+		var versionCount int64
+		tx.Model(&models.AppVersion{}).Where("app_id = ?", app.ID).Count(&versionCount)
+		if versionCount == 1 {
+			if err := tx.Model(&app).Update("default_version_id", version.ID).Error; err != nil {
+				return fmt.Errorf("设置默认版本失败: %w", err)
+			}
+		}
+
+		// 应用还没图标时，把当前版本图标提升为应用图标
+		if iconPath != "" && app.IconPath == "" {
+			if err := tx.Model(&app).Update("icon_path", iconPath).Error; err != nil {
+				return fmt.Errorf("更新应用图标失败: %w", err)
+			}
+		}
+		return nil
+	})
+
+	if txErr != nil {
+		cleanupFiles()
+		if dup, ok := txErr.(errVersionExists); ok {
+			utils.BadRequest(c, fmt.Sprintf("该版本已存在（versionCode=%d）", dup.code))
+			return
+		}
+		log.Printf("UploadApk: transaction failed: %v", txErr)
+		utils.InternalError(c, "保存失败: "+txErr.Error())
+		return
+	}
+
+	utils.Success(c, gin.H{
+		"app":     app,
+		"version": version,
+	})
+}
+
+// errVersionExists 用于在事务内传递"版本已存在"的业务错误，便于上层根据类型分支处理
+type errVersionExists struct{ code int64 }
+
+func (e errVersionExists) Error() string {
+	return fmt.Sprintf("version already exists: %d", e.code)
+}
+
+// currentMaxUploadSize 返回当前生效的上传上限。
+// 优先读取数据库 settings.upload_max_size，缺失或解析失败时回退到启动时的 cfg.MaxUploadSize。
+func currentMaxUploadSize(cfg *config.Config) int64 {
+	s := database.GetSetting(utils.SettingUploadMaxSize, "")
+	if s != "" {
+		if v, err := strconv.ParseInt(s, 10, 64); err == nil && v > 0 {
+			return v
+		}
+	}
+	return cfg.MaxUploadSize
+}
+
+// computeFileHash 计算文件的 SHA-256 哈希值
+func computeFileHash(filePath string) (string, error) {
+	f, err := os.Open(filePath)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// =============================================================================
+// 应用管理 Handler（管理员专属）
+// =============================================================================
+
+// UpdateAppRequest 更新应用信息的请求体
+type UpdateAppRequest struct {
+	Name        *string `json:"name"`
+	Description *string `json:"description"`
+	Category    *string `json:"category"`
+}
+
+func (h *AppsHandler) UpdateApp(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		utils.BadRequest(c, "无效的应用ID")
+		return
+	}
+
+	var app models.App
+	if err := database.DB.First(&app, id).Error; err != nil {
+		utils.NotFound(c, "应用不存在")
+		return
+	}
+
+	var req UpdateAppRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		utils.BadRequest(c, "无效的请求参数")
+		return
+	}
+
+	updates := map[string]interface{}{}
+	if req.Name != nil {
+		updates["name"] = *req.Name
+	}
+	if req.Description != nil {
+		updates["description"] = *req.Description
+	}
+	if req.Category != nil {
+		updates["category"] = *req.Category
+	}
+
+	if len(updates) > 0 {
+		database.DB.Model(&app).Updates(updates)
+	}
+
+	utils.Success(c, app)
+}
+
+// DeleteApp deletes an app and all its versions with associated files
+func (h *AppsHandler) DeleteApp(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		utils.BadRequest(c, "无效的应用ID")
+		return
+	}
+
+	var app models.App
+	if err := database.DB.First(&app, id).Error; err != nil {
+		utils.NotFound(c, "应用不存在")
+		return
+	}
+
+	// Delete files first, logging any failures
+	var versions []models.AppVersion
+	database.DB.Where("app_id = ?", app.ID).Find(&versions)
+	for _, v := range versions {
+		if v.FilePath != "" {
+			if err := os.Remove(v.FilePath); err != nil && !os.IsNotExist(err) {
+				log.Printf("Warning: failed to delete APK file %s: %v", v.FilePath, err)
+			}
+		}
+		if v.IconPath != "" {
+			if err := os.Remove(v.IconPath); err != nil && !os.IsNotExist(err) {
+				log.Printf("Warning: failed to delete icon file %s: %v", v.IconPath, err)
+			}
+		}
+	}
+
+	// Delete from DB (cascades to versions via GORM constraint)
+	if err := database.DB.Delete(&app).Error; err != nil {
+		log.Printf("Error: failed to delete app from DB (ID=%d): %v", app.ID, err)
+		utils.InternalError(c, "删除应用失败")
+		return
+	}
+
+	utils.Success(c, nil)
+}
+
+// SetDefaultVersion sets the default version for an app
+func (h *AppsHandler) SetDefaultVersion(c *gin.Context) {
+	appID, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		utils.BadRequest(c, "无效的应用ID")
+		return
+	}
+	versionID, err := strconv.Atoi(c.Param("versionId"))
+	if err != nil {
+		utils.BadRequest(c, "无效的版本ID")
+		return
+	}
+
+	var version models.AppVersion
+	if err := database.DB.Where("id = ? AND app_id = ?", versionID, appID).First(&version).Error; err != nil {
+		utils.NotFound(c, "版本不存在")
+		return
+	}
+
+	database.DB.Model(&models.App{}).Where("id = ?", appID).Update("default_version_id", versionID)
+	utils.Success(c, nil)
+}
+
+// DeleteVersion deletes a specific version (cannot delete default or last version)
+func (h *AppsHandler) DeleteVersion(c *gin.Context) {
+	appID, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		utils.BadRequest(c, "无效的应用ID")
+		return
+	}
+	versionID, err := strconv.Atoi(c.Param("versionId"))
+	if err != nil {
+		utils.BadRequest(c, "无效的版本ID")
+		return
+	}
+
+	var version models.AppVersion
+	if err := database.DB.Where("id = ? AND app_id = ?", versionID, appID).First(&version).Error; err != nil {
+		utils.NotFound(c, "版本不存在")
+		return
+	}
+
+	// Check if it's the default version
+	var app models.App
+	database.DB.First(&app, appID)
+	if app.DefaultVerID != nil && *app.DefaultVerID == uint(versionID) {
+		utils.BadRequest(c, "不能删除默认版本，请先设置其他版本为默认")
+		return
+	}
+
+	// Check if it's the last version
+	var count int64
+	database.DB.Model(&models.AppVersion{}).Where("app_id = ?", appID).Count(&count)
+	if count <= 1 {
+		utils.BadRequest(c, "不能删除最后一个版本")
+		return
+	}
+
+	// Delete files with error logging
+	if version.FilePath != "" {
+		if err := os.Remove(version.FilePath); err != nil && !os.IsNotExist(err) {
+			log.Printf("Warning: failed to delete APK file %s: %v", version.FilePath, err)
+		}
+	}
+	if version.IconPath != "" {
+		if err := os.Remove(version.IconPath); err != nil && !os.IsNotExist(err) {
+			log.Printf("Warning: failed to delete icon file %s: %v", version.IconPath, err)
+		}
+	}
+
+	database.DB.Delete(&version)
+	utils.Success(c, nil)
+}
+
+// GetCategories returns list of unique categories
+func (h *AppsHandler) GetCategories(c *gin.Context) {
+	var categories []string
+	database.DB.Model(&models.App{}).Distinct("category").Pluck("category", &categories)
+	utils.Success(c, categories)
+}
+
+// joinPermissions joins permission names with comma separator
+func joinPermissions(perms []string) string {
+	result := ""
+	for i, p := range perms {
+		if i > 0 {
+			result += ","
+		}
+		result += p
+	}
+	return result
+}
