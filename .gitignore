@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+pocketplay-web/node_modules/
+
+# Build outputs
+pocketplay-server/pocketplay-server.exe
+pocketplay-server/pocketplay-server
+pocketplay-server/dist/
+pocketplay-web/dist/
+
+# Data files
+pocketplay-server/data/uploads/
+pocketplay-server/data/*.db
+pocketplay-server/data/*.db-journal
+pocketplay-server/data/*.db-wal
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,4803 @@
+﻿{
+  "version": "2.14",
+  "children": [
+    {
+      "type": "frame",
+      "id": "page-home",
+      "x": 0,
+      "y": 0,
+      "name": "首页 - 应用列表",
+      "clip": true,
+      "width": 1200,
+      "height": 900,
+      "fill": "$color.background",
+      "layout": "vertical",
+      "children": [
+        {
+          "type": "frame",
+          "id": "home-header",
+          "name": "顶部导航栏",
+          "width": "fill_container",
+          "height": 64,
+          "fill": "$color.card",
+          "padding": [
+            0,
+            32
+          ],
+          "justifyContent": "space_between",
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "frame",
+              "id": "home-logo-area",
+              "name": "Logo + 网站名",
+              "gap": 12,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "home-logo-icon",
+                  "width": 0,
+                  "height": 0,
+                  "icon": "play",
+                  "library": "lucide",
+                  "fill": "$color.primary"
+                },
+                {
+                  "type": "text",
+                  "id": "home-logo-text",
+                  "fill": "$color.text-primary",
+                  "content": "PocketPlay",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.heading2",
+                  "fontWeight": "bold"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "home-search-bar",
+              "name": "搜索栏",
+              "width": 400,
+              "height": 40,
+              "fill": "$color.surface",
+              "cornerRadius": "$radius.full",
+              "gap": 8,
+              "padding": [
+                0,
+                16
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "search-icon",
+                  "width": 0,
+                  "height": 0,
+                  "icon": "search",
+                  "library": "lucide",
+                  "fill": "$color.text-secondary"
+                },
+                {
+                  "type": "text",
+                  "id": "search-placeholder",
+                  "fill": "$color.text-secondary",
+                  "content": "搜索应用名称或包名...",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.body",
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "home-nav-actions",
+              "name": "导航操作区",
+              "gap": 16,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "nav-admin-btn",
+                  "name": "管理后台按钮",
+                  "fill": "$color.surface",
+                  "cornerRadius": "$radius.md",
+                  "gap": 6,
+                  "padding": [
+                    8,
+                    16
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "admin-icon",
+                      "width": 0,
+                      "height": 0,
+                      "icon": "settings",
+                      "library": "lucide",
+                      "fill": "$color.text-secondary"
+                    },
+                    {
+                      "type": "text",
+                      "id": "admin-text",
+                      "fill": "$color.text-secondary",
+                      "content": "管理",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "ellipse",
+                  "id": "nav-avatar",
+                  "fill": "$color.primary",
+                  "width": 36,
+                  "height": 36
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "home-content",
+          "name": "主内容区",
+          "width": "fill_container",
+          "height": "fill_container",
+          "layout": "vertical",
+          "gap": "$spacing.lg",
+          "padding": 32,
+          "children": [
+            {
+              "type": "frame",
+              "id": "home-category-tabs",
+              "name": "分类标签栏",
+              "gap": 8,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "tab-all",
+                  "fill": "$color.primary",
+                  "cornerRadius": "$radius.full",
+                  "padding": [
+                    6,
+                    16
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "tab-all-text",
+                      "fill": "#ffffff",
+                      "content": "全部",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "tab-tools",
+                  "fill": "$color.surface",
+                  "cornerRadius": "$radius.full",
+                  "padding": [
+                    6,
+                    16
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "tab-tools-text",
+                      "fill": "$color.text-secondary",
+                      "content": "工具",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "tab-media",
+                  "fill": "$color.surface",
+                  "cornerRadius": "$radius.full",
+                  "padding": [
+                    6,
+                    16
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "tab-media-text",
+                      "fill": "$color.text-secondary",
+                      "content": "媒体",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "tab-social",
+                  "fill": "$color.surface",
+                  "cornerRadius": "$radius.full",
+                  "padding": [
+                    6,
+                    16
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "tab-social-text",
+                      "fill": "$color.text-secondary",
+                      "content": "社交",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "tab-dev",
+                  "fill": "$color.surface",
+                  "cornerRadius": "$radius.full",
+                  "padding": [
+                    6,
+                    16
+                  ],
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "tab-dev-text",
+                      "fill": "$color.text-secondary",
+                      "content": "开发",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "home-title-row",
+              "name": "标题行",
+              "width": "fill_container",
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "home-section-title",
+                  "fill": "$color.text-primary",
+                  "content": "所有应用",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.heading2",
+                  "fontWeight": "bold"
+                },
+                {
+                  "type": "text",
+                  "id": "home-app-count",
+                  "fill": "$color.text-secondary",
+                  "content": "共 12 个应用",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.small",
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "home-app-grid",
+              "name": "应用卡片网格",
+              "width": "fill_container",
+              "height": "fill_container",
+              "gap": 20,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "app-card-1",
+                  "name": "AppCard 组件",
+                  "reusable": true,
+                  "width": 260,
+                  "height": 300,
+                  "fill": "$color.card",
+                  "cornerRadius": "$radius.lg",
+                  "layout": "vertical",
+                  "gap": 12,
+                  "padding": [
+                    20,
+                    16
+                  ],
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "card-icon-row",
+                      "gap": 12,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": "$radius.md",
+                          "id": "card-app-icon",
+                          "width": 56,
+                          "height": 56
+                        },
+                        {
+                          "type": "frame",
+                          "id": "card-app-info",
+                          "layout": "vertical",
+                          "gap": 4,
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "card-app-name",
+                              "fill": "$color.text-primary",
+                              "content": "实用工具箱",
+                              "fontFamily": "Inter",
+                              "fontSize": "$text.body",
+                              "fontWeight": "bold"
+                            },
+                            {
+                              "type": "text",
+                              "id": "card-package-name",
+                              "fill": "$color.text-secondary",
+                              "content": "com.example.toolbox",
+                              "fontFamily": "Inter",
+                              "fontSize": "$text.caption",
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "card-desc",
+                      "fill": "$color.text-secondary",
+                      "content": "一个强大的日常工具集合，包含计算器、单位转换、QR码生成等功能。",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "card-version-info",
+                      "width": "fill_container",
+                      "justifyContent": "space_between",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "card-version-text",
+                          "fill": "$color.text-secondary",
+                          "content": "v2.0.0-beta",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.caption",
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "card-version-count",
+                          "fill": "$color.surface",
+                          "cornerRadius": "$radius.full",
+                          "padding": [
+                            2,
+                            8
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "vc-text",
+                              "fill": "$color.text-secondary",
+                              "content": "3个版本",
+                              "fontFamily": "Inter",
+                              "fontSize": "$text.caption",
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "card-download-btn",
+                      "width": "fill_container",
+                      "height": 40,
+                      "fill": "$color.primary",
+                      "cornerRadius": "$radius.md",
+                      "gap": 8,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "dl-icon",
+                          "width": 0,
+                          "height": 0,
+                          "icon": "download",
+                          "library": "lucide",
+                          "fill": "#ffffff"
+                        },
+                        {
+                          "type": "text",
+                          "id": "dl-text",
+                          "fill": "#ffffff",
+                          "content": "下载 APK",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.small",
+                          "fontWeight": "bold"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "app-card-2",
+                  "type": "ref",
+                  "ref": "app-card-1",
+                  "name": "AppCard 实例2",
+                  "descendants": {
+                    "card-app-icon": {
+                      "fill": []
+                    },
+                    "card-app-name": {
+                      "content": "文件管理器"
+                    },
+                    "card-package-name": {
+                      "content": "com.example.filemgr"
+                    },
+                    "card-desc": {
+                      "content": "轻量级文件管理工具，支持多种格式预览和云存储同步。"
+                    },
+                    "card-version-text": {
+                      "content": "v1.5.2"
+                    },
+                    "vc-text": {
+                      "content": "2个版本"
+                    }
+                  }
+                },
+                {
+                  "id": "app-card-3",
+                  "type": "ref",
+                  "ref": "app-card-1",
+                  "name": "AppCard 实例3",
+                  "descendants": {
+                    "card-app-icon": {
+                      "fill": []
+                    },
+                    "card-app-name": {
+                      "content": "屏幕录制器"
+                    },
+                    "card-package-name": {
+                      "content": "com.example.recorder"
+                    },
+                    "card-desc": {
+                      "content": "简洁高效的屏幕录制工具，无水印，支持高清输出。"
+                    },
+                    "card-version-text": {
+                      "content": "v3.1.0"
+                    },
+                    "vc-text": {
+                      "content": "1个版本"
+                    }
+                  }
+                },
+                {
+                  "id": "app-card-4",
+                  "type": "ref",
+                  "ref": "app-card-1",
+                  "name": "AppCard 实例4",
+                  "descendants": {
+                    "card-app-icon": {
+                      "fill": []
+                    },
+                    "card-app-name": {
+                      "content": "笔记助手"
+                    },
+                    "card-package-name": {
+                      "content": "com.example.notes"
+                    },
+                    "card-desc": {
+                      "content": "Markdown 笔记应用，支持标签分类和全文搜索。"
+                    },
+                    "card-version-text": {
+                      "content": "v1.0.0"
+                    },
+                    "vc-text": {
+                      "content": "1个版本"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "page-detail",
+      "x": 1300,
+      "y": 0,
+      "name": "应用详情页",
+      "clip": true,
+      "width": 1200,
+      "height": 900,
+      "fill": "$color.background",
+      "layout": "vertical",
+      "children": [
+        {
+          "type": "frame",
+          "id": "detail-header",
+          "name": "详情页顶部导航",
+          "width": "fill_container",
+          "height": 64,
+          "fill": "$color.card",
+          "padding": [
+            0,
+            32
+          ],
+          "justifyContent": "space_between",
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "frame",
+              "id": "nXgn8",
+              "name": "Logo + 网站名",
+              "gap": 12,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "jEoaH",
+                  "width": 0,
+                  "height": 0,
+                  "icon": "play",
+                  "library": "lucide",
+                  "fill": "$color.primary"
+                },
+                {
+                  "type": "text",
+                  "id": "O52Yw",
+                  "fill": "$color.text-primary",
+                  "content": "PocketPlay",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.heading2",
+                  "fontWeight": "bold"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "GS6EN",
+              "name": "搜索栏",
+              "width": 400,
+              "height": 40,
+              "fill": "$color.surface",
+              "cornerRadius": "$radius.full",
+              "gap": 8,
+              "padding": [
+                0,
+                16
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "R1pVV",
+                  "width": 0,
+                  "height": 0,
+                  "icon": "search",
+                  "library": "lucide",
+                  "fill": "$color.text-secondary"
+                },
+                {
+                  "type": "text",
+                  "id": "D181Y",
+                  "fill": "$color.text-secondary",
+                  "content": "搜索应用名称或包名...",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.body",
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "ak3A1",
+              "name": "导航操作区",
+              "gap": 16,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "HPA7A",
+                  "name": "管理后台按钮",
+                  "fill": "$color.surface",
+                  "cornerRadius": "$radius.md",
+                  "gap": 6,
+                  "padding": [
+                    8,
+                    16
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "pJ8R6",
+                      "width": 0,
+                      "height": 0,
+                      "icon": "settings",
+                      "library": "lucide",
+                      "fill": "$color.text-secondary"
+                    },
+                    {
+                      "type": "text",
+                      "id": "Fp2j1",
+                      "fill": "$color.text-secondary",
+                      "content": "管理",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "ellipse",
+                  "id": "YcUgg",
+                  "fill": "$color.primary",
+                  "width": 36,
+                  "height": 36
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "detail-content",
+          "name": "详情页内容区",
+          "width": "fill_container",
+          "height": "fill_container",
+          "layout": "vertical",
+          "gap": 24,
+          "padding": 32,
+          "children": [
+            {
+              "type": "frame",
+              "id": "detail-top-section",
+              "name": "应用基本信息区",
+              "width": "fill_container",
+              "gap": 24,
+              "children": [
+                {
+                  "type": "rectangle",
+                  "cornerRadius": "$radius.lg",
+                  "id": "detail-app-icon",
+                  "width": 120,
+                  "height": 120
+                },
+                {
+                  "type": "frame",
+                  "id": "detail-app-info",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "detail-app-name",
+                      "fill": "$color.text-primary",
+                      "content": "实用工具箱",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.heading1",
+                      "fontWeight": "bold"
+                    },
+                    {
+                      "type": "text",
+                      "id": "detail-package-name",
+                      "fill": "$color.text-secondary",
+                      "content": "com.example.toolbox",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.body",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "detail-desc",
+                      "fill": "$color.text-secondary",
+                      "content": "一个强大的日常工具集合，包含计算器、单位转换、QR码生成等功能。支持多种实用工具，界面简洁，操作便捷。",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.body",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "detail-meta-row",
+                      "gap": 16,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "meta-category",
+                          "fill": "$color.surface",
+                          "cornerRadius": "$radius.full",
+                          "padding": [
+                            4,
+                            12
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "meta-cat-text",
+                              "fill": "$color.text-secondary",
+                              "content": "工具",
+                              "fontFamily": "Inter",
+                              "fontSize": "$text.caption",
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "meta-size",
+                          "fill": "$color.text-secondary",
+                          "content": "10.5 MB",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.small",
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "meta-sdk",
+                          "fill": "$color.text-secondary",
+                          "content": "SDK 21-34",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.small",
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "detail-download-btn",
+                      "width": 200,
+                      "height": 48,
+                      "fill": "$color.primary",
+                      "cornerRadius": "$radius.md",
+                      "gap": 10,
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "detail-dl-icon",
+                          "width": 0,
+                          "height": 0,
+                          "icon": "download",
+                          "library": "lucide",
+                          "fill": "#ffffff"
+                        },
+                        {
+                          "type": "text",
+                          "id": "detail-dl-text",
+                          "fill": "#ffffff",
+                          "content": "下载 v2.0.0-beta",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.body",
+                          "fontWeight": "bold"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "detail-permissions-section",
+              "name": "权限列表",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 8,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "perm-title",
+                  "fill": "$color.text-primary",
+                  "content": "应用权限",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.heading3",
+                  "fontWeight": "bold"
+                },
+                {
+                  "type": "frame",
+                  "id": "perm-grid",
+                  "width": "fill_container",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "perm-item-1",
+                      "fill": "$color.surface",
+                      "cornerRadius": "$radius.sm",
+                      "padding": [
+                        6,
+                        12
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "p1-text",
+                          "fill": "$color.text-secondary",
+                          "content": "INTERNET",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.caption",
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "perm-item-2",
+                      "fill": "$color.surface",
+                      "cornerRadius": "$radius.sm",
+                      "padding": [
+                        6,
+                        12
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "p2-text",
+                          "fill": "$color.text-secondary",
+                          "content": "CAMERA",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.caption",
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "perm-item-3",
+                      "fill": "$color.surface",
+                      "cornerRadius": "$radius.sm",
+                      "padding": [
+                        6,
+                        12
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "p3-text",
+                          "fill": "$color.text-secondary",
+                          "content": "WRITE_STORAGE",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.caption",
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "perm-item-4",
+                      "fill": "$color.surface",
+                      "cornerRadius": "$radius.sm",
+                      "padding": [
+                        6,
+                        12
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "p4-text",
+                          "fill": "$color.text-secondary",
+                          "content": "VIBRATE",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.caption",
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "detail-versions-section",
+              "name": "版本列表",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 12,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "versions-title",
+                  "fill": "$color.text-primary",
+                  "content": "所有版本",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.heading3",
+                  "fontWeight": "bold"
+                },
+                {
+                  "type": "frame",
+                  "id": "version-row-1",
+                  "name": "VersionRow 组件",
+                  "reusable": true,
+                  "width": "fill_container",
+                  "height": 72,
+                  "fill": "$color.card",
+                  "cornerRadius": "$radius.md",
+                  "padding": [
+                    12,
+                    20
+                  ],
+                  "justifyContent": "space_between",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "ver-info-left",
+                      "gap": 12,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": "$radius.sm",
+                          "id": "ver-icon-small",
+                          "width": 44,
+                          "height": 44
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ver-text-info",
+                          "layout": "vertical",
+                          "gap": 4,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "ver-name",
+                              "gap": 8,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "vn-text",
+                                  "fill": "$color.text-primary",
+                                  "content": "v2.0.0-beta",
+                                  "fontFamily": "Inter",
+                                  "fontSize": "$text.body",
+                                  "fontWeight": "bold"
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "default-badge",
+                                  "fill": "$color.primary",
+                                  "cornerRadius": "$radius.full",
+                                  "padding": [
+                                    2,
+                                    8
+                                  ],
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "db-text",
+                                      "fill": "#ffffff",
+                                      "content": "默认",
+                                      "fontFamily": "Inter",
+                                      "fontSize": "$text.caption",
+                                      "fontWeight": "bold"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "id": "ver-meta",
+                              "fill": "$color.text-secondary",
+                              "content": "12.5 MB · 2025-06-10 · SDK 24-34",
+                              "fontFamily": "Inter",
+                              "fontSize": "$text.caption",
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ver-download-btn",
+                      "fill": "$color.primary",
+                      "cornerRadius": "$radius.md",
+                      "gap": 6,
+                      "padding": [
+                        8,
+                        16
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "vdl-icon",
+                          "width": 0,
+                          "height": 0,
+                          "icon": "download",
+                          "library": "lucide",
+                          "fill": "#ffffff"
+                        },
+                        {
+                          "type": "text",
+                          "id": "vdl-text",
+                          "fill": "#ffffff",
+                          "content": "下载",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.small",
+                          "fontWeight": "bold"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "version-row-2",
+                  "type": "ref",
+                  "ref": "version-row-1",
+                  "descendants": {
+                    "ver-icon-small": {
+                      "fill": []
+                    },
+                    "vn-text": {
+                      "content": "v1.1.0"
+                    },
+                    "default-badge": {
+                      "enabled": false
+                    },
+                    "ver-meta": {
+                      "content": "11.5 MB · 2025-03-20 · SDK 21-33"
+                    },
+                    "vdl-text": {
+                      "content": "下载"
+                    }
+                  }
+                },
+                {
+                  "id": "version-row-3",
+                  "type": "ref",
+                  "ref": "version-row-1",
+                  "descendants": {
+                    "ver-icon-small": {
+                      "fill": []
+                    },
+                    "vn-text": {
+                      "content": "v1.0.0"
+                    },
+                    "default-badge": {
+                      "enabled": false
+                    },
+                    "ver-meta": {
+                      "content": "10.0 MB · 2025-01-15 · SDK 21-30"
+                    },
+                    "vdl-text": {
+                      "content": "下载"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "page-login",
+      "x": 2600,
+      "y": 0,
+      "name": "登录页",
+      "clip": true,
+      "width": 1200,
+      "height": 900,
+      "fill": "$color.background",
+      "justifyContent": "center",
+      "alignItems": "center",
+      "children": [
+        {
+          "type": "frame",
+          "id": "login-card",
+          "name": "登录卡片",
+          "width": 420,
+          "height": 480,
+          "fill": "$color.card",
+          "cornerRadius": "$radius.lg",
+          "layout": "vertical",
+          "gap": 24,
+          "padding": 40,
+          "children": [
+            {
+              "type": "frame",
+              "id": "login-logo-area",
+              "width": "fill_container",
+              "gap": 12,
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "login-logo",
+                  "width": 0,
+                  "height": 0,
+                  "icon": "play",
+                  "library": "lucide",
+                  "fill": "$color.primary"
+                },
+                {
+                  "type": "text",
+                  "id": "login-title",
+                  "fill": "$color.text-primary",
+                  "content": "PocketPlay",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.heading2",
+                  "fontWeight": "bold"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "login-subtitle",
+              "fill": "$color.text-secondary",
+              "content": "登录以访问应用商店",
+              "fontFamily": "Inter",
+              "fontSize": "$text.body",
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "login-form",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 16,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "username-field",
+                  "name": "InputField 组件",
+                  "reusable": true,
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 6,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "input-label",
+                      "fill": "$color.text-primary",
+                      "content": "用户名",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "bold"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "input-box",
+                      "width": "fill_container",
+                      "height": 44,
+                      "fill": "$color.surface",
+                      "cornerRadius": "$radius.md",
+                      "padding": [
+                        0,
+                        16
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "input-icon",
+                          "width": 0,
+                          "height": 0,
+                          "icon": "user",
+                          "library": "lucide",
+                          "fill": "$color.text-secondary"
+                        },
+                        {
+                          "type": "text",
+                          "id": "input-placeholder",
+                          "fill": "$color.text-secondary",
+                          "content": "请输入用户名",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.body",
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "password-field",
+                  "type": "ref",
+                  "ref": "username-field",
+                  "descendants": {
+                    "input-label": {
+                      "content": "密码"
+                    },
+                    "input-icon": {
+                      "icon": "lock",
+                      "library": "lucide"
+                    },
+                    "input-placeholder": {
+                      "content": "请输入密码"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "login-btn",
+              "width": "fill_container",
+              "height": 48,
+              "fill": "$color.primary",
+              "cornerRadius": "$radius.md",
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "login-btn-text",
+                  "fill": "#ffffff",
+                  "content": "登录",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.body",
+                  "fontWeight": "bold"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "login-footer",
+              "fill": "$color.text-secondary",
+              "content": "首次使用？请联系管理员创建账户",
+              "fontFamily": "Inter",
+              "fontSize": "$text.small",
+              "fontWeight": "normal"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "page-admin",
+      "x": 0,
+      "y": 1100,
+      "name": "管理后台 - 应用管理",
+      "clip": true,
+      "width": 1200,
+      "height": 900,
+      "fill": "$color.background",
+      "children": [
+        {
+          "type": "frame",
+          "id": "admin-sidebar",
+          "name": "侧边栏",
+          "width": 240,
+          "height": "fill_container",
+          "fill": "$color.card",
+          "layout": "vertical",
+          "gap": 4,
+          "padding": [
+            24,
+            16
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "sidebar-logo",
+              "gap": 10,
+              "padding": [
+                0,
+                0,
+                24,
+                0
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "sidebar-icon",
+                  "width": 0,
+                  "height": 0,
+                  "icon": "play",
+                  "library": "lucide",
+                  "fill": "$color.primary"
+                },
+                {
+                  "type": "text",
+                  "id": "sidebar-title",
+                  "fill": "$color.text-primary",
+                  "content": "PocketPlay",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.heading3",
+                  "fontWeight": "bold"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "sidebar-section-label",
+              "fill": "$color.text-secondary",
+              "content": "管理后台",
+              "fontFamily": "Inter",
+              "fontSize": "$text.caption",
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "nav-item-active",
+              "name": "NavItem 组件（激活态）",
+              "reusable": true,
+              "opacity": 0.1,
+              "width": "fill_container",
+              "height": 40,
+              "fill": "$color.primary",
+              "cornerRadius": "$radius.md",
+              "gap": 10,
+              "padding": [
+                0,
+                12
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "nav-icon",
+                  "width": 0,
+                  "height": 0,
+                  "icon": "package",
+                  "library": "lucide",
+                  "fill": "$color.primary"
+                },
+                {
+                  "type": "text",
+                  "id": "nav-label",
+                  "fill": "$color.primary",
+                  "content": "应用管理",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.small",
+                  "fontWeight": "bold"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "nav-item-inactive-1",
+              "name": "NavItem（非激活）",
+              "reusable": true,
+              "width": "fill_container",
+              "height": 40,
+              "cornerRadius": "$radius.md",
+              "gap": 10,
+              "padding": [
+                0,
+                12
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "nav-icon-i",
+                  "width": 0,
+                  "height": 0,
+                  "icon": "users",
+                  "library": "lucide",
+                  "fill": "$color.text-secondary"
+                },
+                {
+                  "type": "text",
+                  "id": "nav-label-i",
+                  "fill": "$color.text-secondary",
+                  "content": "用户管理",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.small",
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "id": "nav-settings",
+              "type": "ref",
+              "ref": "nav-item-inactive-1",
+              "descendants": {
+                "nav-icon-i": {
+                  "icon": "settings"
+                },
+                "nav-label-i": {
+                  "content": "系统设置"
+                }
+              }
+            },
+            {
+              "type": "rectangle",
+              "id": "sidebar-divider",
+              "fill": "$color.border",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "id": "nav-back-store",
+              "type": "ref",
+              "ref": "nav-item-inactive-1",
+              "descendants": {
+                "nav-icon-i": {
+                  "icon": "arrow-left"
+                },
+                "nav-label-i": {
+                  "content": "返回应用商店"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "admin-main",
+          "name": "管理后台主内容区",
+          "width": "fill_container",
+          "height": "fill_container",
+          "layout": "vertical",
+          "gap": 24,
+          "padding": [
+            24,
+            32
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "admin-page-header",
+              "width": "fill_container",
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "admin-page-title",
+                  "fill": "$color.text-primary",
+                  "content": "应用管理",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.heading2",
+                  "fontWeight": "bold"
+                },
+                {
+                  "type": "frame",
+                  "id": "upload-btn",
+                  "fill": "$color.primary",
+                  "cornerRadius": "$radius.md",
+                  "gap": 8,
+                  "padding": [
+                    10,
+                    20
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "upload-icon",
+                      "width": 0,
+                      "height": 0,
+                      "icon": "upload",
+                      "library": "lucide",
+                      "fill": "#ffffff"
+                    },
+                    {
+                      "type": "text",
+                      "id": "upload-text",
+                      "fill": "#ffffff",
+                      "content": "上传 APK",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "bold"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "admin-app-table",
+              "name": "应用列表表格",
+              "width": "fill_container",
+              "height": "fill_container",
+              "fill": "$color.card",
+              "cornerRadius": "$radius.md",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "table-header",
+                  "name": "表格头部",
+                  "width": "fill_container",
+                  "height": 48,
+                  "fill": "$color.surface",
+                  "padding": [
+                    0,
+                    20
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "th-name",
+                      "fill": "$color.text-secondary",
+                      "content": "应用名称",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "bold"
+                    },
+                    {
+                      "type": "text",
+                      "id": "th-package",
+                      "fill": "$color.text-secondary",
+                      "content": "包名",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "bold"
+                    },
+                    {
+                      "type": "text",
+                      "id": "th-category",
+                      "fill": "$color.text-secondary",
+                      "content": "分类",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "bold"
+                    },
+                    {
+                      "type": "text",
+                      "id": "th-versions",
+                      "fill": "$color.text-secondary",
+                      "content": "版本数",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "bold"
+                    },
+                    {
+                      "type": "text",
+                      "id": "th-size",
+                      "fill": "$color.text-secondary",
+                      "content": "大小",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "bold"
+                    },
+                    {
+                      "type": "text",
+                      "id": "th-actions",
+                      "fill": "$color.text-secondary",
+                      "content": "操作",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "table-row-1",
+                  "name": "TableRow 组件",
+                  "reusable": true,
+                  "width": "fill_container",
+                  "height": 64,
+                  "padding": [
+                    0,
+                    20
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "tr-icon-name",
+                      "width": 180,
+                      "gap": 10,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "rectangle",
+                          "cornerRadius": "$radius.sm",
+                          "id": "tr-icon",
+                          "width": 36,
+                          "height": 36
+                        },
+                        {
+                          "type": "text",
+                          "id": "tr-name",
+                          "fill": "$color.text-primary",
+                          "content": "实用工具箱",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.small",
+                          "fontWeight": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "tr-package",
+                      "fill": "$color.text-secondary",
+                      "content": "com.example.toolbox",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "tr-category",
+                      "fill": "$color.text-secondary",
+                      "content": "工具",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "tr-versions",
+                      "width": 80,
+                      "fill": "$color.surface",
+                      "cornerRadius": "$radius.full",
+                      "padding": [
+                        2,
+                        8
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "tr-v-text",
+                          "fill": "$color.text-secondary",
+                          "content": "3",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.caption",
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "tr-size",
+                      "fill": "$color.text-secondary",
+                      "content": "12.5 MB",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "tr-actions",
+                      "width": "fill_container",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "action-edit",
+                          "fill": "$color.surface",
+                          "cornerRadius": "$radius.sm",
+                          "padding": [
+                            6,
+                            12
+                          ],
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "ae-icon",
+                              "width": 0,
+                              "height": 0,
+                              "icon": "pencil",
+                              "library": "lucide",
+                              "fill": "$color.text-secondary"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "action-versions",
+                          "fill": "$color.surface",
+                          "cornerRadius": "$radius.sm",
+                          "padding": [
+                            6,
+                            12
+                          ],
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "av-icon",
+                              "width": 0,
+                              "height": 0,
+                              "icon": "layers",
+                              "library": "lucide",
+                              "fill": "$color.text-secondary"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "action-delete",
+                          "fill": "$color.surface",
+                          "cornerRadius": "$radius.sm",
+                          "padding": [
+                            6,
+                            12
+                          ],
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "ad-icon",
+                              "width": 0,
+                              "height": 0,
+                              "icon": "trash-2",
+                              "library": "lucide",
+                              "fill": "$color.danger"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "table-row-2",
+                  "type": "ref",
+                  "ref": "table-row-1",
+                  "descendants": {
+                    "tr-icon": {
+                      "fill": []
+                    },
+                    "tr-name": {
+                      "content": "文件管理器"
+                    },
+                    "tr-package": {
+                      "content": "com.example.filemgr"
+                    },
+                    "tr-category": {
+                      "content": "工具"
+                    },
+                    "tr-v-text": {
+                      "content": "2"
+                    },
+                    "tr-size": {
+                      "content": "11.5 MB"
+                    }
+                  }
+                },
+                {
+                  "id": "table-row-3",
+                  "type": "ref",
+                  "ref": "table-row-1",
+                  "descendants": {
+                    "tr-icon": {
+                      "fill": []
+                    },
+                    "tr-name": {
+                      "content": "屏幕录制器"
+                    },
+                    "tr-package": {
+                      "content": "com.example.recorder"
+                    },
+                    "tr-category": {
+                      "content": "媒体"
+                    },
+                    "tr-v-text": {
+                      "content": "1"
+                    },
+                    "tr-size": {
+                      "content": "8.2 MB"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "page-upload",
+      "x": 1300,
+      "y": 1100,
+      "name": "管理后台 - 上传 APK",
+      "clip": true,
+      "width": 1200,
+      "height": 900,
+      "fill": "$color.background",
+      "children": [
+        {
+          "type": "frame",
+          "id": "upload-sidebar",
+          "name": "上传页侧边栏",
+          "width": 240,
+          "height": "fill_container",
+          "fill": "$color.card",
+          "layout": "vertical",
+          "gap": 4,
+          "padding": [
+            24,
+            16
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "zoxvo",
+              "gap": 10,
+              "padding": [
+                0,
+                0,
+                24,
+                0
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "yiThZ",
+                  "width": 0,
+                  "height": 0,
+                  "icon": "play",
+                  "library": "lucide",
+                  "fill": "$color.primary"
+                },
+                {
+                  "type": "text",
+                  "id": "SLLqb",
+                  "fill": "$color.text-primary",
+                  "content": "PocketPlay",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.heading3",
+                  "fontWeight": "bold"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "gsTas",
+              "fill": "$color.text-secondary",
+              "content": "管理后台",
+              "fontFamily": "Inter",
+              "fontSize": "$text.caption",
+              "fontWeight": "normal"
+            },
+            {
+              "id": "D2aJfV",
+              "type": "ref",
+              "ref": "nav-item-active"
+            },
+            {
+              "id": "NLBrZ",
+              "type": "ref",
+              "ref": "nav-item-inactive-1"
+            },
+            {
+              "id": "LtFdi",
+              "type": "ref",
+              "ref": "nav-item-inactive-1",
+              "descendants": {
+                "nav-icon-i": {
+                  "icon": "settings"
+                },
+                "nav-label-i": {
+                  "content": "系统设置"
+                }
+              }
+            },
+            {
+              "type": "rectangle",
+              "id": "aYtE3",
+              "fill": "$color.border",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "id": "U0mq9t",
+              "type": "ref",
+              "ref": "nav-item-inactive-1",
+              "descendants": {
+                "nav-icon-i": {
+                  "icon": "arrow-left"
+                },
+                "nav-label-i": {
+                  "content": "返回应用商店"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "upload-main",
+          "name": "上传页主内容区",
+          "width": "fill_container",
+          "height": "fill_container",
+          "layout": "vertical",
+          "gap": 24,
+          "padding": [
+            24,
+            32
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "upload-page-header",
+              "width": "fill_container",
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "upload-page-title",
+                  "fill": "$color.text-primary",
+                  "content": "上传 APK",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.heading2",
+                  "fontWeight": "bold"
+                },
+                {
+                  "type": "frame",
+                  "id": "back-to-list",
+                  "fill": "$color.surface",
+                  "cornerRadius": "$radius.md",
+                  "gap": 6,
+                  "padding": [
+                    8,
+                    16
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "back-icon",
+                      "width": 0,
+                      "height": 0,
+                      "icon": "arrow-left",
+                      "library": "lucide",
+                      "fill": "$color.text-secondary"
+                    },
+                    {
+                      "type": "text",
+                      "id": "back-text",
+                      "fill": "$color.text-secondary",
+                      "content": "返回列表",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "upload-dropzone",
+              "name": "拖拽上传区域",
+              "width": "fill_container",
+              "height": 240,
+              "fill": "$color.surface",
+              "cornerRadius": "$radius.lg",
+              "layout": "vertical",
+              "gap": 16,
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "upload-big-icon",
+                  "width": 0,
+                  "height": 0,
+                  "icon": "cloud-upload",
+                  "library": "lucide",
+                  "fill": "$color.text-secondary"
+                },
+                {
+                  "type": "text",
+                  "id": "upload-main-text",
+                  "fill": "$color.text-secondary",
+                  "content": "拖拽 APK 文件到此处上传",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.heading3",
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "text",
+                  "id": "upload-sub-text",
+                  "fill": "$color.text-secondary",
+                  "content": "或点击选择文件 · 最大 100 MB",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.small",
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "upload-progress-section",
+              "name": "上传进度区",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 16,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "progress-header",
+                  "width": "fill_container",
+                  "justifyContent": "space_between",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "progress-title",
+                      "fill": "$color.text-primary",
+                      "content": "上传进度",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.heading3",
+                      "fontWeight": "bold"
+                    },
+                    {
+                      "type": "text",
+                      "id": "progress-percent",
+                      "fill": "$color.primary",
+                      "content": "65%",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.heading3",
+                      "fontWeight": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "rectangle",
+                  "cornerRadius": "$radius.full",
+                  "id": "progress-bar-bg",
+                  "fill": "$color.surface",
+                  "width": "fill_container",
+                  "height": 8
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "upload-result-preview",
+              "name": "解析结果预览",
+              "width": "fill_container",
+              "fill": "$color.card",
+              "cornerRadius": "$radius.md",
+              "layout": "vertical",
+              "gap": 16,
+              "padding": 20,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "result-header",
+                  "gap": 8,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "result-check-icon",
+                      "width": 0,
+                      "height": 0,
+                      "icon": "check-circle",
+                      "library": "lucide",
+                      "fill": "$color.success"
+                    },
+                    {
+                      "type": "text",
+                      "id": "result-title",
+                      "fill": "$color.success",
+                      "content": "APK 解析成功",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.body",
+                      "fontWeight": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "result-grid",
+                  "width": "fill_container",
+                  "gap": 16,
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": "$radius.md",
+                      "id": "result-icon",
+                      "width": 64,
+                      "height": 64
+                    },
+                    {
+                      "type": "frame",
+                      "id": "result-info",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 4,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ri-name",
+                          "fill": "$color.text-primary",
+                          "content": "应用名称：实用工具箱",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.small",
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "ri-package",
+                          "fill": "$color.text-secondary",
+                          "content": "包名：com.example.toolbox",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.small",
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "ri-version",
+                          "fill": "$color.text-secondary",
+                          "content": "版本：v2.0.0-beta (code: 3)",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.small",
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "ri-sdk",
+                          "fill": "$color.text-secondary",
+                          "content": "SDK：min 24 / target 34",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.small",
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "ri-perms",
+                          "fill": "$color.text-secondary",
+                          "content": "权限：INTERNET, CAMERA, WRITE_STORAGE, VIBRATE",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.small",
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "ri-hash",
+                          "fill": "$color.text-secondary",
+                          "content": "SHA-256：a1b2c3d4...",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.caption",
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "page-users",
+      "x": 2600,
+      "y": 1100,
+      "name": "管理后台 - 用户管理",
+      "clip": true,
+      "width": 1200,
+      "height": 900,
+      "fill": "$color.background",
+      "children": [
+        {
+          "type": "frame",
+          "id": "users-sidebar",
+          "name": "用户管理页侧边栏",
+          "width": 240,
+          "height": "fill_container",
+          "fill": "$color.card",
+          "layout": "vertical",
+          "gap": 4,
+          "padding": [
+            24,
+            16
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "ShcOl",
+              "gap": 10,
+              "padding": [
+                0,
+                0,
+                24,
+                0
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "OXHoW",
+                  "width": 0,
+                  "height": 0,
+                  "icon": "play",
+                  "library": "lucide",
+                  "fill": "$color.primary"
+                },
+                {
+                  "type": "text",
+                  "id": "DFAdL",
+                  "fill": "$color.text-primary",
+                  "content": "PocketPlay",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.heading3",
+                  "fontWeight": "bold"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "IsXGQ",
+              "fill": "$color.text-secondary",
+              "content": "管理后台",
+              "fontFamily": "Inter",
+              "fontSize": "$text.caption",
+              "fontWeight": "normal"
+            },
+            {
+              "id": "BEGWc",
+              "type": "ref",
+              "ref": "nav-item-active",
+              "fill": "$color.surface",
+              "opacity": 1,
+              "descendants": {
+                "nav-icon": {
+                  "icon": "package",
+                  "fill": "$color.text-secondary"
+                },
+                "nav-label": {
+                  "content": "应用管理",
+                  "fill": "$color.text-secondary",
+                  "fontWeight": "normal"
+                }
+              }
+            },
+            {
+              "id": "HiQY9",
+              "type": "ref",
+              "ref": "nav-item-inactive-1",
+              "descendants": {
+                "nav-icon-i": {
+                  "icon": "users",
+                  "fill": "$color.primary"
+                },
+                "nav-label-i": {
+                  "content": "用户管理",
+                  "fill": "$color.primary",
+                  "fontWeight": "bold"
+                }
+              }
+            },
+            {
+              "id": "ILoSp",
+              "type": "ref",
+              "ref": "nav-item-inactive-1",
+              "descendants": {
+                "nav-icon-i": {
+                  "icon": "settings"
+                },
+                "nav-label-i": {
+                  "content": "系统设置"
+                }
+              }
+            },
+            {
+              "type": "rectangle",
+              "id": "adYMQ",
+              "fill": "$color.border",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "id": "tfTi4",
+              "type": "ref",
+              "ref": "nav-item-inactive-1",
+              "descendants": {
+                "nav-icon-i": {
+                  "icon": "arrow-left"
+                },
+                "nav-label-i": {
+                  "content": "返回应用商店"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "users-main",
+          "width": "fill_container",
+          "height": "fill_container",
+          "layout": "vertical",
+          "gap": 24,
+          "padding": [
+            24,
+            32
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "users-page-header",
+              "width": "fill_container",
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "users-page-title",
+                  "fill": "$color.text-primary",
+                  "content": "用户管理",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.heading2",
+                  "fontWeight": "bold"
+                },
+                {
+                  "type": "frame",
+                  "id": "add-user-btn",
+                  "fill": "$color.primary",
+                  "cornerRadius": "$radius.md",
+                  "gap": 8,
+                  "padding": [
+                    10,
+                    20
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "au-icon",
+                      "width": 0,
+                      "height": 0,
+                      "icon": "user-plus",
+                      "library": "lucide",
+                      "fill": "#ffffff"
+                    },
+                    {
+                      "type": "text",
+                      "id": "au-text",
+                      "fill": "#ffffff",
+                      "content": "创建用户",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "bold"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "users-table",
+              "width": "fill_container",
+              "height": "fill_container",
+              "fill": "$color.card",
+              "cornerRadius": "$radius.md",
+              "layout": "vertical",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "users-table-header",
+                  "width": "fill_container",
+                  "height": 48,
+                  "fill": "$color.surface",
+                  "padding": [
+                    0,
+                    20
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "uth-id",
+                      "fill": "$color.text-secondary",
+                      "content": "ID",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "bold"
+                    },
+                    {
+                      "type": "text",
+                      "id": "uth-name",
+                      "fill": "$color.text-secondary",
+                      "content": "用户名",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "bold"
+                    },
+                    {
+                      "type": "text",
+                      "id": "uth-role",
+                      "fill": "$color.text-secondary",
+                      "content": "角色",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "bold"
+                    },
+                    {
+                      "type": "text",
+                      "id": "uth-created",
+                      "fill": "$color.text-secondary",
+                      "content": "创建时间",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "bold"
+                    },
+                    {
+                      "type": "text",
+                      "id": "uth-actions",
+                      "fill": "$color.text-secondary",
+                      "content": "操作",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "user-row-1",
+                  "width": "fill_container",
+                  "height": 56,
+                  "padding": [
+                    0,
+                    20
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "ur-id",
+                      "fill": "$color.text-secondary",
+                      "content": "1",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "ur-name",
+                      "fill": "$color.text-primary",
+                      "content": "admin",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "bold"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ur-role-admin",
+                      "width": 100,
+                      "fill": "$color.primary",
+                      "cornerRadius": "$radius.full",
+                      "padding": [
+                        4,
+                        12
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ur-role-admin-text",
+                          "fill": "#ffffff",
+                          "content": "管理员",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.caption",
+                          "fontWeight": "bold"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "ur-created",
+                      "fill": "$color.text-secondary",
+                      "content": "2025-01-01",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ur-actions",
+                      "width": "fill_container",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "ur-change-role",
+                          "fill": "$color.surface",
+                          "cornerRadius": "$radius.sm",
+                          "padding": [
+                            6,
+                            12
+                          ],
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "ucr-icon",
+                              "width": 0,
+                              "height": 0,
+                              "icon": "shield",
+                              "library": "lucide",
+                              "fill": "$color.text-secondary"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ur-delete",
+                          "x": 0,
+                          "y": 0,
+                          "enabled": false,
+                          "opacity": 0.5,
+                          "fill": "$color.surface",
+                          "cornerRadius": "$radius.sm",
+                          "padding": [
+                            6,
+                            12
+                          ],
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "urd-icon",
+                              "width": 0,
+                              "height": 0,
+                              "icon": "trash-2",
+                              "library": "lucide",
+                              "fill": "$color.danger"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "user-row-2",
+                  "width": "fill_container",
+                  "height": 56,
+                  "padding": [
+                    0,
+                    20
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "ur2-id",
+                      "fill": "$color.text-secondary",
+                      "content": "2",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "ur2-name",
+                      "fill": "$color.text-primary",
+                      "content": "neko",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "bold"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ur2-role-user",
+                      "width": 100,
+                      "fill": "$color.surface",
+                      "cornerRadius": "$radius.full",
+                      "padding": [
+                        4,
+                        12
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "ur2-role-text",
+                          "fill": "$color.text-secondary",
+                          "content": "普通用户",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.caption",
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "ur2-created",
+                      "fill": "$color.text-secondary",
+                      "content": "2025-03-15",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ur2-actions",
+                      "width": "fill_container",
+                      "gap": 8,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "ur2-change-role",
+                          "fill": "$color.surface",
+                          "cornerRadius": "$radius.sm",
+                          "padding": [
+                            6,
+                            12
+                          ],
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "ucr2-icon",
+                              "width": 0,
+                              "height": 0,
+                              "icon": "shield",
+                              "library": "lucide",
+                              "fill": "$color.text-secondary"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ur2-delete",
+                          "fill": "$color.surface",
+                          "cornerRadius": "$radius.sm",
+                          "padding": [
+                            6,
+                            12
+                          ],
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "urd2-icon",
+                              "width": 0,
+                              "height": 0,
+                              "icon": "trash-2",
+                              "library": "lucide",
+                              "fill": "$color.danger"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "page-settings",
+      "x": 3900,
+      "y": 1100,
+      "name": "管理后台 - 系统设置",
+      "clip": true,
+      "width": 1200,
+      "height": 900,
+      "fill": "$color.background",
+      "children": [
+        {
+          "type": "frame",
+          "id": "settings-sidebar",
+          "name": "设置页侧边栏",
+          "width": 240,
+          "height": "fill_container",
+          "fill": "$color.card",
+          "layout": "vertical",
+          "gap": 4,
+          "padding": [
+            24,
+            16
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "z3EWcc",
+              "gap": 10,
+              "padding": [
+                0,
+                0,
+                24,
+                0
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "w1pZg",
+                  "width": 0,
+                  "height": 0,
+                  "icon": "play",
+                  "library": "lucide",
+                  "fill": "$color.primary"
+                },
+                {
+                  "type": "text",
+                  "id": "onU0B",
+                  "fill": "$color.text-primary",
+                  "content": "PocketPlay",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.heading3",
+                  "fontWeight": "bold"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "Q3FYc",
+              "fill": "$color.text-secondary",
+              "content": "管理后台",
+              "fontFamily": "Inter",
+              "fontSize": "$text.caption",
+              "fontWeight": "normal"
+            },
+            {
+              "id": "dwXuE",
+              "type": "ref",
+              "ref": "nav-item-active"
+            },
+            {
+              "id": "DRtE2",
+              "type": "ref",
+              "ref": "nav-item-inactive-1"
+            },
+            {
+              "id": "T8wnFK",
+              "type": "ref",
+              "ref": "nav-item-inactive-1",
+              "descendants": {
+                "nav-icon-i": {
+                  "icon": "settings"
+                },
+                "nav-label-i": {
+                  "content": "系统设置"
+                }
+              }
+            },
+            {
+              "type": "rectangle",
+              "id": "S4uNaA",
+              "fill": "$color.border",
+              "width": "fill_container",
+              "height": 1
+            },
+            {
+              "id": "B89Vb",
+              "type": "ref",
+              "ref": "nav-item-inactive-1",
+              "descendants": {
+                "nav-icon-i": {
+                  "icon": "arrow-left"
+                },
+                "nav-label-i": {
+                  "content": "返回应用商店"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "settings-main",
+          "width": "fill_container",
+          "height": "fill_container",
+          "layout": "vertical",
+          "gap": 24,
+          "padding": [
+            24,
+            32
+          ],
+          "children": [
+            {
+              "type": "text",
+              "id": "settings-page-title",
+              "fill": "$color.text-primary",
+              "content": "系统设置",
+              "fontFamily": "Inter",
+              "fontSize": "$text.heading2",
+              "fontWeight": "bold"
+            },
+            {
+              "type": "frame",
+              "id": "settings-access-mode",
+              "name": "访问模式设置卡片",
+              "width": "fill_container",
+              "fill": "$color.card",
+              "cornerRadius": "$radius.md",
+              "layout": "vertical",
+              "gap": 16,
+              "padding": 24,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "access-mode-title",
+                  "gap": 8,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "am-icon",
+                      "width": 0,
+                      "height": 0,
+                      "icon": "shield",
+                      "library": "lucide",
+                      "fill": "$color.primary"
+                    },
+                    {
+                      "type": "text",
+                      "id": "am-title",
+                      "fill": "$color.text-primary",
+                      "content": "访问模式",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.heading3",
+                      "fontWeight": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "am-desc",
+                  "fill": "$color.text-secondary",
+                  "content": "控制未登录用户是否可以浏览和下载应用。",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.body",
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "frame",
+                  "id": "am-options",
+                  "width": "fill_container",
+                  "gap": 12,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "am-option-public",
+                      "name": "访问模式选项（选中态）",
+                      "reusable": true,
+                      "width": "fill_container",
+                      "fill": "$color.surface",
+                      "cornerRadius": "$radius.md",
+                      "layout": "vertical",
+                      "gap": 8,
+                      "padding": 16,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "am-opt-header",
+                          "justifyContent": "space_between",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "am-opt-title",
+                              "fill": "$color.primary",
+                              "content": "公开模式",
+                              "fontFamily": "Inter",
+                              "fontSize": "$text.body",
+                              "fontWeight": "bold"
+                            },
+                            {
+                              "type": "icon",
+                              "id": "am-check",
+                              "width": 0,
+                              "height": 0,
+                              "icon": "check-circle",
+                              "library": "lucide",
+                              "fill": "$color.primary"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "am-opt-desc",
+                          "fill": "$color.text-secondary",
+                          "content": "任何人都可以浏览和下载应用，无需登录。",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.small",
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "am-option-login",
+                      "type": "ref",
+                      "ref": "am-option-public",
+                      "width": "fill_container",
+                      "descendants": {
+                        "am-opt-title": {
+                          "content": "登录模式",
+                          "fill": "$color.text-secondary"
+                        },
+                        "am-check": {
+                          "icon": "circle",
+                          "fill": "$color.border"
+                        },
+                        "am-opt-desc": {
+                          "content": "必须登录后才能浏览和下载应用。"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "settings-site-name",
+              "name": "站点名称设置卡片",
+              "width": "fill_container",
+              "fill": "$color.card",
+              "cornerRadius": "$radius.md",
+              "layout": "vertical",
+              "gap": 16,
+              "padding": 24,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "sn-header",
+                  "gap": 8,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "sn-icon",
+                      "width": 0,
+                      "height": 0,
+                      "icon": "globe",
+                      "library": "lucide",
+                      "fill": "$color.primary"
+                    },
+                    {
+                      "type": "text",
+                      "id": "sn-title",
+                      "fill": "$color.text-primary",
+                      "content": "站点名称",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.heading3",
+                      "fontWeight": "bold"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "sn-input",
+                  "width": "fill_container",
+                  "height": 44,
+                  "fill": "$color.surface",
+                  "cornerRadius": "$radius.md",
+                  "padding": [
+                    0,
+                    16
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "sn-input-text",
+                      "fill": "$color.text-primary",
+                      "content": "PocketPlay",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.body",
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "settings-save-btn",
+              "width": 160,
+              "height": 48,
+              "fill": "$color.primary",
+              "cornerRadius": "$radius.md",
+              "gap": 8,
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "save-icon",
+                  "width": 0,
+                  "height": 0,
+                  "icon": "save",
+                  "library": "lucide",
+                  "fill": "#ffffff"
+                },
+                {
+                  "type": "text",
+                  "id": "save-text",
+                  "fill": "#ffffff",
+                  "content": "保存设置",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.body",
+                  "fontWeight": "bold"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "page-mobile-home",
+      "x": 5400,
+      "y": 0,
+      "name": "移动端 - 首页（375px）",
+      "clip": true,
+      "width": 375,
+      "height": 812,
+      "fill": "$color.background",
+      "layout": "vertical",
+      "children": [
+        {
+          "type": "frame",
+          "id": "m-home-header",
+          "name": "移动端顶部栏",
+          "width": "fill_container",
+          "height": 56,
+          "fill": "$color.card",
+          "padding": [
+            0,
+            16
+          ],
+          "justifyContent": "space_between",
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "frame",
+              "id": "m-home-logo-area",
+              "gap": 8,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "m-home-logo-icon",
+                  "width": 0,
+                  "height": 0,
+                  "icon": "play",
+                  "library": "lucide",
+                  "fill": "$color.primary"
+                },
+                {
+                  "type": "text",
+                  "id": "m-home-logo-text",
+                  "fill": "$color.text-primary",
+                  "content": "PocketPlay",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.heading3",
+                  "fontWeight": "bold"
+                }
+              ]
+            },
+            {
+              "type": "ellipse",
+              "id": "m-home-avatar",
+              "fill": "$color.primary",
+              "width": 32,
+              "height": 32
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "m-home-search",
+          "name": "移动端搜索栏",
+          "width": "fill_container",
+          "height": 44,
+          "fill": "$color.surface",
+          "cornerRadius": "$radius.full",
+          "gap": 8,
+          "padding": [
+            0,
+            16
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "icon",
+              "id": "m-search-icon",
+              "width": 0,
+              "height": 0,
+              "icon": "search",
+              "library": "lucide",
+              "fill": "$color.text-secondary"
+            },
+            {
+              "type": "text",
+              "id": "m-search-placeholder",
+              "fill": "$color.text-secondary",
+              "content": "搜索应用...",
+              "fontFamily": "Inter",
+              "fontSize": "$text.small",
+              "fontWeight": "normal"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "m-home-tabs",
+          "name": "移动端分类标签",
+          "gap": 6,
+          "padding": [
+            0,
+            16
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "m-tab-all",
+              "fill": "$color.primary",
+              "cornerRadius": "$radius.full",
+              "padding": [
+                4,
+                12
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "id": "m-tab-all-text",
+                  "fill": "#ffffff",
+                  "content": "全部",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.caption",
+                  "fontWeight": "bold"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "m-tab-tools",
+              "fill": "$color.surface",
+              "cornerRadius": "$radius.full",
+              "padding": [
+                4,
+                12
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "id": "m-tab-tools-text",
+                  "fill": "$color.text-secondary",
+                  "content": "工具",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.caption",
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "m-tab-media",
+              "fill": "$color.surface",
+              "cornerRadius": "$radius.full",
+              "padding": [
+                4,
+                12
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "id": "m-tab-media-text",
+                  "fill": "$color.text-secondary",
+                  "content": "媒体",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.caption",
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "m-tab-social",
+              "fill": "$color.surface",
+              "cornerRadius": "$radius.full",
+              "padding": [
+                4,
+                12
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "id": "m-tab-social-text",
+                  "fill": "$color.text-secondary",
+                  "content": "社交",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.caption",
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "m-tab-dev",
+              "fill": "$color.surface",
+              "cornerRadius": "$radius.full",
+              "padding": [
+                4,
+                12
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "id": "m-tab-dev-text",
+                  "fill": "$color.text-secondary",
+                  "content": "开发",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.caption",
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "m-home-content",
+          "name": "移动端应用列表区",
+          "width": "fill_container",
+          "height": "fill_container",
+          "layout": "vertical",
+          "gap": 12,
+          "padding": [
+            12,
+            16,
+            16,
+            16
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "m-home-title",
+              "width": "fill_container",
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "m-section-title",
+                  "fill": "$color.text-primary",
+                  "content": "所有应用",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.heading3",
+                  "fontWeight": "bold"
+                },
+                {
+                  "type": "text",
+                  "id": "m-app-count",
+                  "fill": "$color.text-secondary",
+                  "content": "12",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.small",
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "m-app-item-1",
+              "name": "移动端应用列表项",
+              "reusable": true,
+              "width": "fill_container",
+              "height": 88,
+              "fill": "$color.card",
+              "cornerRadius": "$radius.md",
+              "gap": 12,
+              "padding": [
+                12,
+                16
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "rectangle",
+                  "cornerRadius": "$radius.md",
+                  "id": "m-item-icon",
+                  "width": 56,
+                  "height": 56
+                },
+                {
+                  "type": "frame",
+                  "id": "m-item-info",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "m-item-name",
+                      "fill": "$color.text-primary",
+                      "content": "实用工具箱",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.body",
+                      "fontWeight": "bold"
+                    },
+                    {
+                      "type": "text",
+                      "id": "m-item-desc",
+                      "fill": "$color.text-secondary",
+                      "content": "强大的日常工具集合",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.caption",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "m-item-meta",
+                      "gap": 6,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "m-item-ver",
+                          "fill": "$color.text-secondary",
+                          "content": "v2.0.0",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.caption",
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "m-item-dot",
+                          "fill": "$color.text-secondary",
+                          "content": "·",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.caption",
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "m-item-size",
+                          "fill": "$color.text-secondary",
+                          "content": "10.5 MB",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.caption",
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "m-item-download",
+                  "width": 36,
+                  "height": 36,
+                  "fill": "$color.primary",
+                  "cornerRadius": "$radius.md",
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "icon",
+                      "id": "m-dl-icon",
+                      "width": 0,
+                      "height": 0,
+                      "icon": "download",
+                      "library": "lucide",
+                      "fill": "#ffffff"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "m-app-item-2",
+              "type": "ref",
+              "ref": "m-app-item-1",
+              "descendants": {
+                "m-item-icon": {
+                  "fill": []
+                },
+                "m-item-name": {
+                  "content": "文件管理器"
+                },
+                "m-item-desc": {
+                  "content": "轻量级文件管理工具"
+                },
+                "m-item-ver": {
+                  "content": "v1.5.2"
+                },
+                "m-item-size": {
+                  "content": "8.3 MB"
+                }
+              }
+            },
+            {
+              "id": "m-app-item-3",
+              "type": "ref",
+              "ref": "m-app-item-1",
+              "descendants": {
+                "m-item-icon": {
+                  "fill": []
+                },
+                "m-item-name": {
+                  "content": "屏幕录制器"
+                },
+                "m-item-desc": {
+                  "content": "简洁高效的屏幕录制"
+                },
+                "m-item-ver": {
+                  "content": "v3.1.0"
+                },
+                "m-item-size": {
+                  "content": "8.2 MB"
+                }
+              }
+            },
+            {
+              "id": "m-app-item-4",
+              "type": "ref",
+              "ref": "m-app-item-1",
+              "descendants": {
+                "m-item-icon": {
+                  "fill": []
+                },
+                "m-item-name": {
+                  "content": "笔记助手"
+                },
+                "m-item-desc": {
+                  "content": "Markdown 笔记应用"
+                },
+                "m-item-ver": {
+                  "content": "v1.0.0"
+                },
+                "m-item-size": {
+                  "content": "5.1 MB"
+                }
+              }
+            },
+            {
+              "id": "m-app-item-5",
+              "type": "ref",
+              "ref": "m-app-item-1",
+              "descendants": {
+                "m-item-icon": {
+                  "fill": []
+                },
+                "m-item-name": {
+                  "content": "天气查询"
+                },
+                "m-item-desc": {
+                  "content": "实时天气与预报工具"
+                },
+                "m-item-ver": {
+                  "content": "v2.3.1"
+                },
+                "m-item-size": {
+                  "content": "3.7 MB"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "page-mobile-detail",
+      "x": 5900,
+      "y": 0,
+      "name": "移动端 - 应用详情页（375px）",
+      "clip": true,
+      "width": 375,
+      "height": 812,
+      "fill": "$color.background",
+      "layout": "vertical",
+      "children": [
+        {
+          "type": "frame",
+          "id": "m-detail-header",
+          "name": "移动端详情页顶部栏",
+          "width": "fill_container",
+          "height": 56,
+          "fill": "$color.card",
+          "gap": 12,
+          "padding": [
+            0,
+            16
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "icon",
+              "id": "m-detail-back",
+              "width": 0,
+              "height": 0,
+              "icon": "arrow-left",
+              "library": "lucide",
+              "fill": "$color.text-primary"
+            },
+            {
+              "type": "text",
+              "id": "m-detail-title",
+              "fill": "$color.text-primary",
+              "content": "应用详情",
+              "fontFamily": "Inter",
+              "fontSize": "$text.heading3",
+              "fontWeight": "bold"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "m-detail-content",
+          "name": "移动端详情页内容",
+          "clip": true,
+          "width": "fill_container",
+          "height": "fill_container",
+          "layout": "vertical",
+          "gap": 16,
+          "padding": 16,
+          "children": [
+            {
+              "type": "frame",
+              "id": "m-detail-top",
+              "name": "移动端应用基本信息",
+              "width": "fill_container",
+              "gap": 16,
+              "children": [
+                {
+                  "type": "rectangle",
+                  "cornerRadius": "$radius.lg",
+                  "id": "m-detail-icon",
+                  "width": 80,
+                  "height": 80
+                },
+                {
+                  "type": "frame",
+                  "id": "m-detail-info",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "m-detail-name",
+                      "fill": "$color.text-primary",
+                      "content": "实用工具箱",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.heading3",
+                      "fontWeight": "bold"
+                    },
+                    {
+                      "type": "text",
+                      "id": "m-detail-package",
+                      "fill": "$color.text-secondary",
+                      "content": "com.example.toolbox",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.caption",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "m-detail-meta",
+                      "gap": 8,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "m-detail-cat",
+                          "fill": "$color.surface",
+                          "cornerRadius": "$radius.full",
+                          "padding": [
+                            2,
+                            8
+                          ],
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "m-cat-text",
+                              "fill": "$color.text-secondary",
+                              "content": "工具",
+                              "fontFamily": "Inter",
+                              "fontSize": "$text.caption",
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "m-detail-size",
+                          "fill": "$color.text-secondary",
+                          "content": "10.5 MB",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.caption",
+                          "fontWeight": "normal"
+                        },
+                        {
+                          "type": "text",
+                          "id": "m-detail-sdk",
+                          "fill": "$color.text-secondary",
+                          "content": "SDK 21-34",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.caption",
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "m-detail-desc",
+              "fill": "$color.text-secondary",
+              "content": "一个强大的日常工具集合，包含计算器、单位转换、QR码生成等功能。支持多种实用工具，界面简洁，操作便捷。",
+              "fontFamily": "Inter",
+              "fontSize": "$text.small",
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "m-detail-dl-btn",
+              "width": "fill_container",
+              "height": 48,
+              "fill": "$color.primary",
+              "cornerRadius": "$radius.md",
+              "gap": 8,
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "m-dl-btn-icon",
+                  "width": 0,
+                  "height": 0,
+                  "icon": "download",
+                  "library": "lucide",
+                  "fill": "#ffffff"
+                },
+                {
+                  "type": "text",
+                  "id": "m-dl-btn-text",
+                  "fill": "#ffffff",
+                  "content": "下载 v2.0.0-beta",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.body",
+                  "fontWeight": "bold"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "m-detail-perms",
+              "name": "移动端权限区",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 8,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "m-perm-title",
+                  "fill": "$color.text-primary",
+                  "content": "应用权限",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.heading3",
+                  "fontWeight": "bold"
+                },
+                {
+                  "type": "frame",
+                  "id": "m-perm-tags",
+                  "clip": true,
+                  "width": "fill_container",
+                  "gap": 6,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "m-perm-1",
+                      "fill": "$color.surface",
+                      "cornerRadius": "$radius.sm",
+                      "padding": [
+                        4,
+                        10
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "m-p1-text",
+                          "fill": "$color.text-secondary",
+                          "content": "INTERNET",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.caption",
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "m-perm-2",
+                      "fill": "$color.surface",
+                      "cornerRadius": "$radius.sm",
+                      "padding": [
+                        4,
+                        10
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "m-p2-text",
+                          "fill": "$color.text-secondary",
+                          "content": "CAMERA",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.caption",
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "m-perm-3",
+                      "fill": "$color.surface",
+                      "cornerRadius": "$radius.sm",
+                      "padding": [
+                        4,
+                        10
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "m-p3-text",
+                          "fill": "$color.text-secondary",
+                          "content": "WRITE_STORAGE",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.caption",
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "m-detail-versions",
+              "name": "移动端版本列表",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 8,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "m-ver-title",
+                  "fill": "$color.text-primary",
+                  "content": "所有版本",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.heading3",
+                  "fontWeight": "bold"
+                },
+                {
+                  "type": "frame",
+                  "id": "m-ver-row-1",
+                  "name": "移动端版本行",
+                  "reusable": true,
+                  "width": "fill_container",
+                  "height": 64,
+                  "fill": "$color.card",
+                  "cornerRadius": "$radius.md",
+                  "padding": [
+                    10,
+                    16
+                  ],
+                  "justifyContent": "space_between",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "m-ver-info",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 4,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "m-ver-name-row",
+                          "gap": 6,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "m-vn-text",
+                              "fill": "$color.text-primary",
+                              "content": "v2.0.0-beta",
+                              "fontFamily": "Inter",
+                              "fontSize": "$text.small",
+                              "fontWeight": "bold"
+                            },
+                            {
+                              "type": "frame",
+                              "id": "m-default-badge",
+                              "fill": "$color.primary",
+                              "cornerRadius": "$radius.full",
+                              "padding": [
+                                1,
+                                6
+                              ],
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "m-db-text",
+                                  "fill": "#ffffff",
+                                  "content": "默认",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 10,
+                                  "fontWeight": "bold"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "m-ver-meta",
+                          "fill": "$color.text-secondary",
+                          "content": "12.5 MB · 2025-06-10",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.caption",
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "m-ver-dl",
+                      "width": 36,
+                      "height": 36,
+                      "fill": "$color.primary",
+                      "cornerRadius": "$radius.md",
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "m-vdl-icon",
+                          "width": 0,
+                          "height": 0,
+                          "icon": "download",
+                          "library": "lucide",
+                          "fill": "#ffffff"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "m-ver-row-2",
+                  "type": "ref",
+                  "ref": "m-ver-row-1",
+                  "descendants": {
+                    "m-vn-text": {
+                      "content": "v1.1.0"
+                    },
+                    "m-default-badge": {
+                      "enabled": false
+                    },
+                    "m-ver-meta": {
+                      "content": "11.5 MB · 2025-03-20"
+                    }
+                  }
+                },
+                {
+                  "id": "m-ver-row-3",
+                  "type": "ref",
+                  "ref": "m-ver-row-1",
+                  "descendants": {
+                    "m-vn-text": {
+                      "content": "v1.0.0"
+                    },
+                    "m-default-badge": {
+                      "enabled": false
+                    },
+                    "m-ver-meta": {
+                      "content": "10.0 MB · 2025-01-15"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "page-mobile-login",
+      "x": 6400,
+      "y": 0,
+      "name": "移动端 - 登录页（375px）",
+      "clip": true,
+      "width": 375,
+      "height": 812,
+      "fill": "$color.background",
+      "layout": "vertical",
+      "justifyContent": "center",
+      "alignItems": "center",
+      "children": [
+        {
+          "type": "frame",
+          "id": "m-login-card",
+          "name": "移动端登录卡片",
+          "width": "fill_container",
+          "fill": "$color.card",
+          "cornerRadius": "$radius.lg",
+          "layout": "vertical",
+          "gap": 20,
+          "padding": [
+            32,
+            24
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "m-login-logo-area",
+              "width": "fill_container",
+              "gap": 10,
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "m-login-logo",
+                  "width": 0,
+                  "height": 0,
+                  "icon": "play",
+                  "library": "lucide",
+                  "fill": "$color.primary"
+                },
+                {
+                  "type": "text",
+                  "id": "m-login-title",
+                  "fill": "$color.text-primary",
+                  "content": "PocketPlay",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.heading2",
+                  "fontWeight": "bold"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "m-login-subtitle",
+              "fill": "$color.text-secondary",
+              "content": "登录以访问应用商店",
+              "fontFamily": "Inter",
+              "fontSize": "$text.small",
+              "fontWeight": "normal"
+            },
+            {
+              "type": "frame",
+              "id": "m-login-form",
+              "width": "fill_container",
+              "layout": "vertical",
+              "gap": 14,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "m-username-field",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "m-input-label-u",
+                      "fill": "$color.text-primary",
+                      "content": "用户名",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "bold"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "m-input-box-u",
+                      "width": "fill_container",
+                      "height": 44,
+                      "fill": "$color.surface",
+                      "cornerRadius": "$radius.md",
+                      "gap": 8,
+                      "padding": [
+                        0,
+                        14
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "m-input-icon-u",
+                          "width": 0,
+                          "height": 0,
+                          "icon": "user",
+                          "library": "lucide",
+                          "fill": "$color.text-secondary"
+                        },
+                        {
+                          "type": "text",
+                          "id": "m-input-ph-u",
+                          "fill": "$color.text-secondary",
+                          "content": "请输入用户名",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.small",
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "m-password-field",
+                  "width": "fill_container",
+                  "layout": "vertical",
+                  "gap": 4,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "m-input-label-p",
+                      "fill": "$color.text-primary",
+                      "content": "密码",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.small",
+                      "fontWeight": "bold"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "m-input-box-p",
+                      "width": "fill_container",
+                      "height": 44,
+                      "fill": "$color.surface",
+                      "cornerRadius": "$radius.md",
+                      "gap": 8,
+                      "padding": [
+                        0,
+                        14
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "m-input-icon-p",
+                          "width": 0,
+                          "height": 0,
+                          "icon": "lock",
+                          "library": "lucide",
+                          "fill": "$color.text-secondary"
+                        },
+                        {
+                          "type": "text",
+                          "id": "m-input-ph-p",
+                          "fill": "$color.text-secondary",
+                          "content": "请输入密码",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.small",
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "m-login-btn",
+              "width": "fill_container",
+              "height": 48,
+              "fill": "$color.primary",
+              "cornerRadius": "$radius.md",
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "m-login-btn-text",
+                  "fill": "#ffffff",
+                  "content": "登录",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.body",
+                  "fontWeight": "bold"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "id": "m-login-footer",
+              "fill": "$color.text-secondary",
+              "content": "首次使用？请联系管理员创建账户",
+              "fontFamily": "Inter",
+              "fontSize": "$text.caption",
+              "fontWeight": "normal"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "page-mobile-admin",
+      "x": 5400,
+      "y": 1100,
+      "name": "移动端 - 管理后台（375px）",
+      "clip": true,
+      "width": 375,
+      "height": 812,
+      "fill": "$color.background",
+      "layout": "vertical",
+      "children": [
+        {
+          "type": "frame",
+          "id": "m-admin-header",
+          "name": "移动端管理后台顶部栏",
+          "width": "fill_container",
+          "height": 56,
+          "fill": "$color.card",
+          "gap": 12,
+          "padding": [
+            0,
+            16
+          ],
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "icon",
+              "id": "m-admin-back",
+              "width": 0,
+              "height": 0,
+              "icon": "arrow-left",
+              "library": "lucide",
+              "fill": "$color.text-primary"
+            },
+            {
+              "type": "text",
+              "id": "m-admin-title",
+              "fill": "$color.text-primary",
+              "content": "应用管理",
+              "fontFamily": "Inter",
+              "fontSize": "$text.heading3",
+              "fontWeight": "bold"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "m-admin-nav-tabs",
+          "name": "移动端管理导航Tab",
+          "width": "fill_container",
+          "fill": "$color.card",
+          "children": [
+            {
+              "type": "frame",
+              "id": "m-nav-tab-apps",
+              "width": "fill_container",
+              "height": 44,
+              "gap": 6,
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "m-nt-apps-icon",
+                  "width": 0,
+                  "height": 0,
+                  "icon": "package",
+                  "library": "lucide",
+                  "fill": "$color.primary"
+                },
+                {
+                  "type": "text",
+                  "id": "m-nt-apps-text",
+                  "fill": "$color.primary",
+                  "content": "应用",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.small",
+                  "fontWeight": "bold"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "m-nav-tab-users",
+              "width": "fill_container",
+              "height": 44,
+              "gap": 6,
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "m-nt-users-icon",
+                  "width": 0,
+                  "height": 0,
+                  "icon": "users",
+                  "library": "lucide",
+                  "fill": "$color.text-secondary"
+                },
+                {
+                  "type": "text",
+                  "id": "m-nt-users-text",
+                  "fill": "$color.text-secondary",
+                  "content": "用户",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.small",
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "m-nav-tab-settings",
+              "width": "fill_container",
+              "height": 44,
+              "gap": 6,
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "m-nt-settings-icon",
+                  "width": 0,
+                  "height": 0,
+                  "icon": "settings",
+                  "library": "lucide",
+                  "fill": "$color.text-secondary"
+                },
+                {
+                  "type": "text",
+                  "id": "m-nt-settings-text",
+                  "fill": "$color.text-secondary",
+                  "content": "设置",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.small",
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "m-admin-content",
+          "name": "移动端管理内容区",
+          "width": "fill_container",
+          "height": "fill_container",
+          "layout": "vertical",
+          "gap": 12,
+          "padding": [
+            12,
+            16,
+            16,
+            16
+          ],
+          "children": [
+            {
+              "type": "frame",
+              "id": "m-upload-btn",
+              "width": "fill_container",
+              "height": 44,
+              "fill": "$color.primary",
+              "cornerRadius": "$radius.md",
+              "gap": 8,
+              "justifyContent": "center",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "icon",
+                  "id": "m-upload-icon",
+                  "width": 0,
+                  "height": 0,
+                  "icon": "upload",
+                  "library": "lucide",
+                  "fill": "#ffffff"
+                },
+                {
+                  "type": "text",
+                  "id": "m-upload-text",
+                  "fill": "#ffffff",
+                  "content": "上传 APK",
+                  "fontFamily": "Inter",
+                  "fontSize": "$text.small",
+                  "fontWeight": "bold"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "m-admin-app-item-1",
+              "name": "移动端管理应用列表项",
+              "reusable": true,
+              "width": "fill_container",
+              "fill": "$color.card",
+              "cornerRadius": "$radius.md",
+              "layout": "vertical",
+              "gap": 8,
+              "padding": [
+                12,
+                16
+              ],
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "m-admin-item-top",
+                  "gap": 10,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "rectangle",
+                      "cornerRadius": "$radius.sm",
+                      "id": "m-admin-item-icon",
+                      "width": 40,
+                      "height": 40
+                    },
+                    {
+                      "type": "frame",
+                      "id": "m-admin-item-info",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 2,
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "m-admin-item-name",
+                          "fill": "$color.text-primary",
+                          "content": "实用工具箱",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.small",
+                          "fontWeight": "bold"
+                        },
+                        {
+                          "type": "text",
+                          "id": "m-admin-item-pkg",
+                          "fill": "$color.text-secondary",
+                          "content": "com.example.toolbox",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.caption",
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "m-admin-item-meta",
+                  "gap": 8,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "m-admin-item-cat",
+                      "fill": "$color.surface",
+                      "cornerRadius": "$radius.full",
+                      "padding": [
+                        2,
+                        8
+                      ],
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "m-aic-text",
+                          "fill": "$color.text-secondary",
+                          "content": "工具",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.caption",
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "m-admin-item-ver",
+                      "fill": "$color.text-secondary",
+                      "content": "3个版本",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.caption",
+                      "fontWeight": "normal"
+                    },
+                    {
+                      "type": "text",
+                      "id": "m-admin-item-size",
+                      "fill": "$color.text-secondary",
+                      "content": "12.5 MB",
+                      "fontFamily": "Inter",
+                      "fontSize": "$text.caption",
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "m-admin-item-actions",
+                  "width": "fill_container",
+                  "gap": 8,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "m-action-edit",
+                      "fill": "$color.surface",
+                      "cornerRadius": "$radius.sm",
+                      "gap": 4,
+                      "padding": [
+                        6,
+                        12
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "m-ae-icon",
+                          "width": 0,
+                          "height": 0,
+                          "icon": "pencil",
+                          "library": "lucide",
+                          "fill": "$color.text-secondary"
+                        },
+                        {
+                          "type": "text",
+                          "id": "m-ae-text",
+                          "fill": "$color.text-secondary",
+                          "content": "编辑",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.caption",
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "m-action-versions",
+                      "fill": "$color.surface",
+                      "cornerRadius": "$radius.sm",
+                      "gap": 4,
+                      "padding": [
+                        6,
+                        12
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "m-av-icon",
+                          "width": 0,
+                          "height": 0,
+                          "icon": "layers",
+                          "library": "lucide",
+                          "fill": "$color.text-secondary"
+                        },
+                        {
+                          "type": "text",
+                          "id": "m-av-text",
+                          "fill": "$color.text-secondary",
+                          "content": "版本",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.caption",
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "m-action-delete",
+                      "fill": "$color.surface",
+                      "cornerRadius": "$radius.sm",
+                      "gap": 4,
+                      "padding": [
+                        6,
+                        12
+                      ],
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "icon",
+                          "id": "m-ad-icon",
+                          "width": 0,
+                          "height": 0,
+                          "icon": "trash-2",
+                          "library": "lucide",
+                          "fill": "$color.danger"
+                        },
+                        {
+                          "type": "text",
+                          "id": "m-ad-text",
+                          "fill": "$color.danger",
+                          "content": "删除",
+                          "fontFamily": "Inter",
+                          "fontSize": "$text.caption",
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "m-admin-app-item-2",
+              "type": "ref",
+              "ref": "m-admin-app-item-1",
+              "descendants": {
+                "m-admin-item-icon": {
+                  "fill": []
+                },
+                "m-admin-item-name": {
+                  "content": "文件管理器"
+                },
+                "m-admin-item-pkg": {
+                  "content": "com.example.filemgr"
+                },
+                "m-aic-text": {
+                  "content": "工具"
+                },
+                "m-admin-item-ver": {
+                  "content": "2个版本"
+                },
+                "m-admin-item-size": {
+                  "content": "11.5 MB"
+                }
+              }
+            },
+            {
+              "id": "m-admin-app-item-3",
+              "type": "ref",
+              "ref": "m-admin-app-item-1",
+              "descendants": {
+                "m-admin-item-icon": {
+                  "fill": []
+                },
+                "m-admin-item-name": {
+                  "content": "屏幕录制器"
+                },
+                "m-admin-item-pkg": {
+                  "content": "com.example.recorder"
+                },
+                "m-aic-text": {
+                  "content": "媒体"
+                },
+                "m-admin-item-ver": {
+                  "content": "1个版本"
+                },
+                "m-admin-item-size": {
+                  "content": "8.2 MB"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "themes": {
+    "mode": [
+      "light",
+      "dark"
+    ]
+  },
+  "variables": {
+    "color.primary": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#3b82f6",
+          "theme": {
+            "mode": "light"
+          }
+        },
+        {
+          "value": "#60a5fa",
+          "theme": {
+            "mode": "dark"
+          }
+        }
+      ]
+    },
+    "color.primary-hover": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#2563eb",
+          "theme": {
+            "mode": "light"
+          }
+        },
+        {
+          "value": "#3b82f6",
+          "theme": {
+            "mode": "dark"
+          }
+        }
+      ]
+    },
+    "color.background": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#ffffff",
+          "theme": {
+            "mode": "light"
+          }
+        },
+        {
+          "value": "#0f172a",
+          "theme": {
+            "mode": "dark"
+          }
+        }
+      ]
+    },
+    "color.surface": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#f8fafc",
+          "theme": {
+            "mode": "light"
+          }
+        },
+        {
+          "value": "#1e293b",
+          "theme": {
+            "mode": "dark"
+          }
+        }
+      ]
+    },
+    "color.card": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#ffffff",
+          "theme": {
+            "mode": "light"
+          }
+        },
+        {
+          "value": "#1e293b",
+          "theme": {
+            "mode": "dark"
+          }
+        }
+      ]
+    },
+    "color.border": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#e2e8f0",
+          "theme": {
+            "mode": "light"
+          }
+        },
+        {
+          "value": "#334155",
+          "theme": {
+            "mode": "dark"
+          }
+        }
+      ]
+    },
+    "color.text-primary": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#0f172a",
+          "theme": {
+            "mode": "light"
+          }
+        },
+        {
+          "value": "#f1f5f9",
+          "theme": {
+            "mode": "dark"
+          }
+        }
+      ]
+    },
+    "color.text-secondary": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#64748b",
+          "theme": {
+            "mode": "light"
+          }
+        },
+        {
+          "value": "#94a3b8",
+          "theme": {
+            "mode": "dark"
+          }
+        }
+      ]
+    },
+    "color.danger": {
+      "type": "color",
+      "value": "#ef4444"
+    },
+    "color.success": {
+      "type": "color",
+      "value": "#22c55e"
+    },
+    "color.warning": {
+      "type": "color",
+      "value": "#f59e0b"
+    },
+    "spacing.sm": {
+      "type": "number",
+      "value": 8
+    },
+    "spacing.md": {
+      "type": "number",
+      "value": 16
+    },
+    "spacing.lg": {
+      "type": "number",
+      "value": 24
+    },
+    "spacing.xl": {
+      "type": "number",
+      "value": 32
+    },
+    "radius.sm": {
+      "type": "number",
+      "value": 4
+    },
+    "radius.md": {
+      "type": "number",
+      "value": 8
+    },
+    "radius.lg": {
+      "type": "number",
+      "value": 12
+    },
+    "radius.full": {
+      "type": "number",
+      "value": 9999
+    },
+    "text.heading1": {
+      "type": "number",
+      "value": 32
+    },
+    "text.heading2": {
+      "type": "number",
+      "value": 24
+    },
+    "text.heading3": {
+      "type": "number",
+      "value": 20
+    },
+    "text.body": {
+      "type": "number",
+      "value": 16
+    },
+    "text.small": {
+      "type": "number",
+      "value": 14
+    },
+    "text.caption": {
+      "type": "number",
+      "value": 12
+    }
+  },
+  "fileToken": "6553ed05-c03b-48c7-8a8f-189381efe360"
+}
