@@ -1,0 +1,70 @@
+name: Build PocketPlay
+description: Build PocketPlay frontend, backend binary, and optionally Docker image
+
+inputs:
+  run-lint:
+    description: Run frontend lint (oxlint)
+    required: false
+    default: 'true'
+  build-docker:
+    description: Build Docker image
+    required: false
+    default: 'false'
+  docker-tag:
+    description: Docker image tag (used when build-docker is true)
+    required: false
+    default: pocketplay
+  node-version:
+    description: Node.js version
+    required: false
+    default: '22'
+  go-version:
+    description: Go version
+    required: false
+    default: '1.26'
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+        cache: npm
+        cache-dependency-path: pocketplay-web/package-lock.json
+
+    - name: Setup Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: ${{ inputs.go-version }}
+        cache-dependency-path: pocketplay-server/go.sum
+
+    - name: Install frontend dependencies
+      shell: bash
+      working-directory: pocketplay-web
+      run: npm ci
+
+    - name: Lint frontend
+      if: inputs.run-lint == 'true'
+      shell: bash
+      working-directory: pocketplay-web
+      run: npm run lint
+
+    - name: Build frontend
+      shell: bash
+      working-directory: pocketplay-web
+      run: npm run build
+
+    - name: Copy frontend dist to backend
+      shell: bash
+      run: cp -r pocketplay-web/dist pocketplay-server/dist
+
+    - name: Build backend
+      shell: bash
+      working-directory: pocketplay-server
+      run: CGO_ENABLED=0 go build -o pocketplay-server .
+
+    - name: Build Docker image
+      if: inputs.build-docker == 'true'
+      shell: bash
+      run: docker build -t ${{ inputs.docker-tag }}:${{ github.sha }} -t ${{ inputs.docker-tag }}:latest .

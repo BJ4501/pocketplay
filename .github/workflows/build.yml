@@ -1,0 +1,63 @@
+name: Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_lint:
+        description: Run frontend lint
+        type: boolean
+        default: true
+      build_docker:
+        description: Build Docker image
+        type: boolean
+        default: false
+      docker_tag:
+        description: Docker image name (without tag)
+        type: string
+        default: pocketplay
+      node_version:
+        description: Node.js version
+        type: string
+        default: '22'
+      go_version:
+        description: Go version
+        type: string
+        default: '1.26'
+      upload_artifacts:
+        description: Upload build artifacts
+        type: boolean
+        default: true
+
+jobs:
+  build:
+    name: Build PocketPlay
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build
+        uses: ./.github/actions/build
+        with:
+          run-lint: ${{ inputs.run_lint }}
+          build-docker: ${{ inputs.build_docker }}
+          docker-tag: ${{ inputs.docker_tag }}
+          node-version: ${{ inputs.node_version }}
+          go-version: ${{ inputs.go_version }}
+
+      - name: Upload backend binary
+        if: inputs.upload_artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: pocketplay-server-${{ github.sha }}
+          path: pocketplay-server/pocketplay-server
+          retention-days: 7
+
+      - name: Upload frontend dist
+        if: inputs.upload_artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: pocketplay-web-dist-${{ github.sha }}
+          path: pocketplay-web/dist
+          retention-days: 7
