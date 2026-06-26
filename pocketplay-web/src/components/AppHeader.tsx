@@ -4,7 +4,7 @@ import { useResponsive } from '@/hooks/useResponsive'
 import { useAtom } from 'jotai'
 import { searchQueryAtom } from '@/atoms/apps'
 import { mobileMenuOpenAtom, themeAtom } from '@/atoms/ui'
-import { Play, Search, Menu, Settings, LogOut, Sun, Moon } from 'lucide-react'
+import { Search, Menu, Settings, LogOut, Sun, Moon } from 'lucide-react'
 import { useState, useRef, useEffect } from 'react'
 import { SITE_NAME } from '@/utils/constants'
 
@@ -44,7 +44,7 @@ export function AppHeader() {
       <div className="max-w-7xl mx-auto px-4 h-14 md:h-16 flex items-center gap-3">
         {/* Logo */}
         <Link to="/" className="flex items-center gap-2 shrink-0">
-          <Play size={isMobile ? 20 : 24} className="text-primary" />
+          <img src="/logo.svg" alt={SITE_NAME} className={isMobile ? 'h-6 w-auto' : 'h-7 w-auto'} />
           <span className="text-lg font-bold text-text-primary">
             {SITE_NAME}
           </span>

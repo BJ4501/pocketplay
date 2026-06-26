@@ -1,8 +1,13 @@
-# PocketPlay - 自托管 APK 应用商店
+<p align="center">
+  <img src="docs/pocketplay-logo.svg" alt="PocketPlay" width="96" height="107" />
+</p>
 
-PocketPlay — A self-hosted Android app store. Your apps, your rules.
+<h1 align="center">PocketPlay - 自托管 APK 应用商店</h1>
 
-自托管 Android 应用商店，你的应用由你掌控。
+<p align="center">
+  PocketPlay — A self-hosted Android app store. Your apps, your rules.<br/>
+  自托管 Android 应用商店，你的应用由你掌控。
+</p>
 
 ## 技术栈
 

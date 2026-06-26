@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { MainLayout } from '@/layouts/MainLayout'
-import { Play, User, Lock, AlertCircle } from 'lucide-react'
+import { User, Lock, AlertCircle } from 'lucide-react'
 import { SITE_NAME } from '@/utils/constants'
 
 export default function LoginPage() {
@@ -47,7 +47,7 @@ export default function LoginPage() {
           {/* Logo */}
           <div className="text-center mb-8">
             <div className="inline-flex items-center gap-2 mb-3">
-              <Play size={32} className="text-primary" />
+              <img src="/logo.svg" alt={SITE_NAME} className="h-8 w-auto" />
               <span className="text-2xl font-bold">{SITE_NAME}</span>
             </div>
             <p className="text-sm text-text-secondary">登录以访问应用商店</p>

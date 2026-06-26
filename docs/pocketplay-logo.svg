@@ -1,0 +1,17 @@
+<svg width="208" height="232" viewBox="88 70 104 116" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="PocketPlay">
+  <defs>
+    <linearGradient id="pp-fill" x1="104" y1="86" x2="176" y2="170" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3b82f6"/>
+      <stop offset="1" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <filter id="pp-shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#1e3a8a" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+  <path d="M104 86 L104 170 L176 128 Z" fill="url(#pp-fill)"/>
+  <g fill="none" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M104 86 L104 170 L176 128 Z" stroke="#93c5fd" stroke-dasharray="109 141.7" stroke-dashoffset="-30"/>
+    <path d="M104 86 L104 170 L176 128 Z" stroke="#1e3a8a" stroke-dasharray="88.3 162.4" stroke-dashoffset="-192.4"/>
+    <path d="M104 86 L104 170 L176 128 Z" stroke="#ffffff" stroke-dasharray="53.4 197.3" stroke-dashoffset="-139" filter="url(#pp-shadow)"/>
+  </g>
+</svg>
