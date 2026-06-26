@@ -8,10 +8,12 @@
       <feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#1e3a8a" flood-opacity="0.45"/>
     </filter>
   </defs>
-  <path d="M104 86 L104 170 L176 128 Z" fill="url(#pp-fill)"/>
-  <g fill="none" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M104 86 L104 170 L176 128 Z" stroke="#93c5fd" stroke-dasharray="109 141.7" stroke-dashoffset="-30"/>
-    <path d="M104 86 L104 170 L176 128 Z" stroke="#1e3a8a" stroke-dasharray="88.3 162.4" stroke-dashoffset="-192.4"/>
-    <path d="M104 86 L104 170 L176 128 Z" stroke="#ffffff" stroke-dasharray="53.4 197.3" stroke-dashoffset="-139" filter="url(#pp-shadow)"/>
+  <g filter="url(#pp-shadow)">
+    <path d="M104 86 L104 170 L176 128 Z" fill="url(#pp-fill)"/>
+    <g fill="none" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M104 86 L104 170 L176 128 Z" stroke="#93c5fd" stroke-dasharray="109 141.7" stroke-dashoffset="-30"/>
+      <path d="M104 86 L104 170 L176 128 Z" stroke="#ffffff" stroke-dasharray="53.4 197.3" stroke-dashoffset="-139"/>
+      <path d="M104 86 L104 170 L176 128 Z" stroke="#1e3a8a" stroke-dasharray="88.3 162.4" stroke-dashoffset="-192.4"/>
+    </g>
   </g>
 </svg>
