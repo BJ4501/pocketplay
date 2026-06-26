@@ -273,7 +273,7 @@ func (h *AppsHandler) UploadApk(c *gin.Context) {
 		var versionCount int64
 		tx.Model(&models.AppVersion{}).Where("app_id = ?", app.ID).Count(&versionCount)
 		if versionCount == 1 {
-			if err := tx.Model(&app).Update("default_version_id", version.ID).Error; err != nil {
+			if err := tx.Model(&app).Update("DefaultVerID", version.ID).Error; err != nil {
 				return fmt.Errorf("设置默认版本失败: %w", err)
 			}
 		}
@@ -445,7 +445,7 @@ func (h *AppsHandler) SetDefaultVersion(c *gin.Context) {
 		return
 	}
 
-	database.DB.Model(&models.App{}).Where("id = ?", appID).Update("default_version_id", versionID)
+	database.DB.Model(&models.App{}).Where("id = ?", appID).Update("DefaultVerID", versionID)
 	utils.Success(c, nil)
 }
 

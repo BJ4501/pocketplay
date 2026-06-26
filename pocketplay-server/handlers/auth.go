@@ -365,6 +365,59 @@ func CreateUser(c *gin.Context) {
 	utils.Success(c, user)
 }
 
+// UpdateUserRole 修改指定用户的角色（管理员专属）
+type UpdateUserRoleRequest struct {
+	Role string `json:"role" binding:"required"`
+}
+
+func UpdateUserRole(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		utils.BadRequest(c, "无效的用户ID")
+		return
+	}
+
+	var req UpdateUserRoleRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		utils.BadRequest(c, "请提供角色")
+		return
+	}
+	if req.Role != utils.RoleAdmin && req.Role != utils.RoleUser {
+		utils.BadRequest(c, "角色只能是 admin 或 user")
+		return
+	}
+
+	var target models.User
+	if err := database.DB.First(&target, id).Error; err != nil {
+		utils.NotFound(c, "用户不存在")
+		return
+	}
+
+	// 防止管理员把自己降级，避免误操作后失去管理权限
+	currentUserID, _ := c.Get("user_id")
+	if uint(id) == currentUserID.(uint) && req.Role != utils.RoleAdmin {
+		utils.BadRequest(c, "不能修改自己的管理员角色")
+		return
+	}
+
+	// 防止降级最后一个管理员，避免系统失管
+	if target.Role == utils.RoleAdmin && req.Role != utils.RoleAdmin {
+		var adminCount int64
+		database.DB.Model(&models.User{}).Where("role = ?", utils.RoleAdmin).Count(&adminCount)
+		if adminCount <= 1 {
+			utils.BadRequest(c, "不能降级最后一个管理员")
+			return
+		}
+	}
+
+	target.Role = req.Role
+	if err := database.DB.Save(&target).Error; err != nil {
+		utils.InternalError(c, "修改角色失败")
+		return
+	}
+	utils.Success(c, target)
+}
+
 func DeleteUser(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil {

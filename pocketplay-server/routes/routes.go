@@ -98,6 +98,7 @@ func registerAuthRoutes(api *gin.RouterGroup, cfg *config.Config, authHandler *h
 	// 用户管理（仅管理员）
 	admin.GET("/users", handlers.ListUsers)
 	admin.POST("/users", handlers.CreateUser)
+	admin.PUT("/users/:id/role", handlers.UpdateUserRole)
 	admin.DELETE("/users/:id", handlers.DeleteUser)
 
 	// 系统设置（仅管理员）

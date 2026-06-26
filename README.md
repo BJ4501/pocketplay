@@ -1,6 +1,8 @@
 # PocketPlay - 自托管 APK 应用商店
 
-一个轻量级的自托管 APK 应用商店，支持多版本管理、多用户权限、PWA 移动端适配。
+PocketPlay — A self-hosted Android app store. Your apps, your rules.
+
+自托管 Android 应用商店，你的应用由你掌控。
 
 ## 技术栈
 

@@ -57,9 +57,19 @@ func AccessModeMiddleware(cfg *config.Config) gin.HandlerFunc {
 			return
 		}
 
-		// login_required 模式：所有请求必须携带有效 JWT
-		auth := c.GetHeader("Authorization")
-		if auth == "" {
+		// login_required 模式：所有请求必须携带有效 JWT。
+		// 优先从 Authorization 头获取；对于 <img>、下载链接等无法设置请求头的 GET 资源，
+		// 允许通过 ?token= 查询参数携带令牌。
+		token := ""
+		if auth := c.GetHeader("Authorization"); auth != "" {
+			if parts := strings.SplitN(auth, " ", 2); len(parts) == 2 && parts[0] == "Bearer" {
+				token = parts[1]
+			}
+		}
+		if token == "" {
+			token = c.Query("token")
+		}
+		if token == "" {
 			c.AbortWithStatusJSON(401, gin.H{
 				"code":    401,
 				"message": "login_required",
@@ -67,17 +77,7 @@ func AccessModeMiddleware(cfg *config.Config) gin.HandlerFunc {
 			return
 		}
 
-		// 验证 JWT token
-		parts := strings.SplitN(auth, " ", 2)
-		if len(parts) != 2 || parts[0] != "Bearer" {
-			c.AbortWithStatusJSON(401, gin.H{
-				"code":    401,
-				"message": "login_required",
-			})
-			return
-		}
-
-		claims, err := utils.ParseToken(parts[1], cfg.JWTSecret)
+		claims, err := utils.ParseToken(token, cfg.JWTSecret)
 		if err != nil {
 			c.AbortWithStatusJSON(401, gin.H{
 				"code":    401,
