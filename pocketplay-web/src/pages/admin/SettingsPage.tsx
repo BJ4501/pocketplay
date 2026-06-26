@@ -1,15 +1,20 @@
 import { useState, useEffect } from 'react'
+import { useSetAtom } from 'jotai'
 import { AdminLayout } from '@/layouts/AdminLayout'
 import { settingsService } from '@/services/settings'
-import { Globe, Lock, CheckCircle, Circle } from 'lucide-react'
+import { accessModeAtom } from '@/atoms/settings'
+import { Globe, Shield, CheckCircle, Circle, Save } from 'lucide-react'
 import type { PublicSettings as Settings } from '@/types/app'
+
+type AccessMode = 'public' | 'login_required'
 
 export default function SettingsPage() {
   const [, setSettings] = useState<Settings>({ site_name: '', access_mode: 'public' })
   const [siteName, setSiteName] = useState('')
-  const [accessMode, setAccessMode] = useState<'public' | 'login'>('public')
+  const [accessMode, setAccessMode] = useState<AccessMode>('public')
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
+  const setAccessModeGlobal = useSetAtom(accessModeAtom)
 
   useEffect(() => {
     loadSettings()
@@ -32,6 +37,7 @@ export default function SettingsPage() {
     setMessage('')
     try {
       await settingsService.update({ site_name: siteName, access_mode: accessMode })
+      setAccessModeGlobal(accessMode)
       setMessage('设置已保存')
     } catch (err: any) {
       setMessage(err.message || '保存失败')
@@ -45,74 +51,50 @@ export default function SettingsPage() {
       <h2 className="text-xl font-bold mb-6">系统设置</h2>
 
       {message && (
-        <div className={`p-3 border rounded-lg text-sm mb-4 ${
+        <div className={`p-3 border rounded-lg text-sm mb-4 max-w-2xl ${
           message.includes('失败') ? 'bg-danger/5 border-danger/20 text-danger' : 'bg-success/10 border-success/20 text-success'
         }`}>
           {message}
         </div>
       )}
 
-      <div className="max-w-lg space-y-6">
-        {/* Access mode */}
-        <div>
-          <h3 className="text-base font-semibold mb-3">访问模式</h3>
+      <div className="max-w-2xl space-y-6">
+        {/* Access mode card */}
+        <div className="bg-card border border-border rounded-xl p-6">
+          <div className="flex items-center gap-2 mb-2">
+            <Shield size={20} className="text-primary" />
+            <h3 className="text-lg font-bold">访问模式</h3>
+          </div>
           <p className="text-sm text-text-secondary mb-4">
-            公开模式下，所有人都可以浏览应用列表。登录模式下，需要登录才能访问。
+            控制未登录用户是否可以浏览和下载应用。
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <button
+          <div className="space-y-3">
+            <AccessOption
+              active={accessMode === 'public'}
+              title="公开模式"
+              desc="任何人都可以浏览和下载应用，无需登录。"
               onClick={() => setAccessMode('public')}
-              className={`flex items-start gap-3 p-4 rounded-xl border-2 transition-colors text-left ${
-                accessMode === 'public'
-                  ? 'border-primary bg-primary/5'
-                  : 'border-border hover:border-primary/30'
-              }`}
-            >
-              {accessMode === 'public' ? (
-                <CheckCircle size={20} className="text-primary shrink-0 mt-0.5" />
-              ) : (
-                <Circle size={20} className="text-text-muted shrink-0 mt-0.5" />
-              )}
-              <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <Globe size={16} className="text-text-secondary" />
-                  <span className="font-medium text-sm">公开模式</span>
-                </div>
-                <p className="text-xs text-text-secondary">任何人可浏览，登录后才能上传和管理</p>
-              </div>
-            </button>
-            <button
-              onClick={() => setAccessMode('login')}
-              className={`flex items-start gap-3 p-4 rounded-xl border-2 transition-colors text-left ${
-                accessMode === 'login'
-                  ? 'border-primary bg-primary/5'
-                  : 'border-border hover:border-primary/30'
-              }`}
-            >
-              {accessMode === 'login' ? (
-                <CheckCircle size={20} className="text-primary shrink-0 mt-0.5" />
-              ) : (
-                <Circle size={20} className="text-text-muted shrink-0 mt-0.5" />
-              )}
-              <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <Lock size={16} className="text-text-secondary" />
-                  <span className="font-medium text-sm">登录模式</span>
-                </div>
-                <p className="text-xs text-text-secondary">需要登录后才能浏览和下载</p>
-              </div>
-            </button>
+            />
+            <AccessOption
+              active={accessMode === 'login_required'}
+              title="登录模式"
+              desc="必须登录后才能浏览和下载应用。"
+              onClick={() => setAccessMode('login_required')}
+            />
           </div>
         </div>
 
-        {/* Site name */}
-        <div>
-          <h3 className="text-base font-semibold mb-3">站点名称</h3>
+        {/* Site name card */}
+        <div className="bg-card border border-border rounded-xl p-6">
+          <div className="flex items-center gap-2 mb-4">
+            <Globe size={20} className="text-primary" />
+            <h3 className="text-lg font-bold">站点名称</h3>
+          </div>
           <input
             type="text"
             value={siteName}
             onChange={(e) => setSiteName(e.target.value)}
-            className="w-full h-11 px-3 bg-surface border border-border rounded-lg text-sm focus:outline-none focus:border-primary"
+            className="w-full h-11 px-4 bg-surface border border-border rounded-lg text-sm focus:outline-none focus:border-primary"
           />
         </div>
 
@@ -120,11 +102,40 @@ export default function SettingsPage() {
         <button
           onClick={handleSave}
           disabled={saving}
-          className="px-6 h-11 bg-primary text-white font-medium rounded-lg hover:bg-primary-dark disabled:opacity-50 transition-colors"
+          className="flex items-center justify-center gap-2 px-6 h-12 bg-primary text-white font-bold rounded-lg hover:bg-primary-dark disabled:opacity-50 transition-colors"
         >
+          <Save size={18} />
           {saving ? '保存中...' : '保存设置'}
         </button>
       </div>
     </AdminLayout>
+  )
+}
+
+interface AccessOptionProps {
+  active: boolean
+  title: string
+  desc: string
+  onClick: () => void
+}
+
+function AccessOption({ active, title, desc, onClick }: AccessOptionProps) {
+  return (
+    <button
+      onClick={onClick}
+      className={`w-full text-left rounded-lg p-4 transition-colors ${
+        active ? 'bg-primary/5 border-2 border-primary' : 'bg-surface border-2 border-transparent hover:border-primary/30'
+      }`}
+    >
+      <div className="flex items-center justify-between mb-1">
+        <span className={`font-bold ${active ? 'text-primary' : 'text-text-secondary'}`}>{title}</span>
+        {active ? (
+          <CheckCircle size={20} className="text-primary" />
+        ) : (
+          <Circle size={20} className="text-border" />
+        )}
+      </div>
+      <p className="text-sm text-text-secondary">{desc}</p>
+    </button>
   )
 }

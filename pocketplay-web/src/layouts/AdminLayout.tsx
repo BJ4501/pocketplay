@@ -19,6 +19,13 @@ const navItems = [
   { path: '/admin/settings', icon: Settings, label: '系统设置' },
 ]
 
+// 移动端底部 Tab：仅保留 3 个主入口，上传通过页面内按钮进入（与设计稿一致）
+const mobileTabs = [
+  { path: '/admin', icon: Package, label: '应用' },
+  { path: '/admin/users', icon: Users, label: '用户' },
+  { path: '/admin/settings', icon: Settings, label: '设置' },
+]
+
 interface AdminLayoutProps {
   children: ReactNode
 }
@@ -61,7 +68,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
         </button>
       </div>
 
-      <div className="flex-1 flex">
+      <div className="flex-1 flex flex-col md:flex-row">
         {/* Desktop sidebar */}
         {!isMobile && (
           <aside className="w-60 border-r border-border bg-card shrink-0">
@@ -92,7 +99,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
         )}
 
         {/* Mobile tabs */}
-        {isMobile && <AdminTabs items={navItems} currentPath={currentPath} />}
+        {isMobile && <AdminTabs items={mobileTabs} currentPath={currentPath} />}
 
         {/* Content */}
         <main className="flex-1 overflow-auto">

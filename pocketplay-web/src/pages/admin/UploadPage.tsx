@@ -1,19 +1,42 @@
-import { useState, useCallback } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useState, useCallback, useEffect, useMemo } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { AdminLayout } from '@/layouts/AdminLayout'
 import { appsService } from '@/services/apps'
-import { Upload, FilePlus, X, CheckCircle } from 'lucide-react'
+import { UploadCloud, FilePlus, X, CheckCircle, ArrowLeft } from 'lucide-react'
 import { useResponsive } from '@/hooks/useResponsive'
+import { formatFileSize, parsePermissions } from '@/utils/format'
+import { PRESET_CATEGORIES } from '@/utils/constants'
+import type { AppInfo, AppVersion } from '@/types/app'
+
+interface ParseResult {
+  app: AppInfo
+  version: AppVersion
+}
 
 export default function UploadPage() {
   const [file, setFile] = useState<File | null>(null)
   const [category, setCategory] = useState('')
   const [changeLog, setChangeLog] = useState('')
   const [uploading, setUploading] = useState(false)
+  const [progress, setProgress] = useState(0)
   const [dragOver, setDragOver] = useState(false)
-  const [success, setSuccess] = useState(false)
+  const [result, setResult] = useState<ParseResult | null>(null)
+  const [existingCategories, setExistingCategories] = useState<string[]>([])
   const { isMobile } = useResponsive()
   const navigate = useNavigate()
+
+  useEffect(() => {
+    appsService
+      .getCategories()
+      .then((res) => setExistingCategories(res.data.data || []))
+      .catch(() => {})
+  }, [])
+
+  // 预置分类 + 库中已有分类去重合并
+  const categoryOptions = useMemo(() => {
+    const merged = [...PRESET_CATEGORIES, ...existingCategories]
+    return Array.from(new Set(merged.filter(Boolean)))
+  }, [existingCategories])
 
   const handleFile = useCallback((f: File) => {
     if (!f.name.endsWith('.apk')) {
@@ -21,7 +44,7 @@ export default function UploadPage() {
       return
     }
     setFile(f)
-    setSuccess(false)
+    setResult(null)
   }, [])
 
   const handleDrop = useCallback((e: React.DragEvent) => {
@@ -35,17 +58,17 @@ export default function UploadPage() {
   const handleUpload = async () => {
     if (!file) return
     setUploading(true)
+    setProgress(0)
     try {
       const formData = new FormData()
       formData.append('file', file)
       if (category) formData.append('category', category)
       if (changeLog) formData.append('change_log', changeLog)
 
-      await appsService.upload(formData)
-      setSuccess(true)
+      const res = await appsService.upload(formData, setProgress)
+      setResult(res.data.data)
       setFile(null)
       setChangeLog('')
-      setTimeout(() => navigate('/admin'), 1500)
     } catch (err: any) {
       alert(err.message || '上传失败')
     } finally {
@@ -55,22 +78,84 @@ export default function UploadPage() {
 
   return (
     <AdminLayout>
-      <h2 className="text-xl font-bold mb-6">上传 APK</h2>
+      {/* Page header */}
+      <div className="flex items-center justify-between mb-6">
+        <h2 className="text-xl font-bold">上传 APK</h2>
+        <Link
+          to="/admin"
+          className="flex items-center gap-1.5 px-3 py-1.5 bg-surface border border-border rounded-lg text-sm text-text-secondary hover:text-text-primary transition-colors"
+        >
+          <ArrowLeft size={16} />
+          返回列表
+        </Link>
+      </div>
 
-      {success && (
-        <div className="flex items-center gap-2 p-3 bg-success/10 border border-success/20 rounded-lg text-sm text-success mb-4">
-          <CheckCircle size={16} />
-          上传成功！正在跳转到应用列表...
+      {/* Parse result preview */}
+      {result && (
+        <div className="bg-card border border-border rounded-xl p-5 mb-4">
+          <div className="flex items-center gap-2 mb-4">
+            <CheckCircle size={18} className="text-success" />
+            <span className="text-sm font-bold text-success">APK 解析成功</span>
+          </div>
+          <div className="flex gap-4">
+            <div className="w-16 h-16 rounded-lg bg-gradient-to-br from-primary/20 to-purple-500/20 flex items-center justify-center shrink-0">
+              {result.app.icon_path ? (
+                <img src={appsService.getIconUrl(result.app.id)} alt={result.app.name} className="w-12 h-12 object-contain rounded-md" />
+              ) : (
+                <span className="text-xl font-bold text-primary">{result.app.name.charAt(0)}</span>
+              )}
+            </div>
+            <div className="flex-1 min-w-0 space-y-1 text-sm">
+              <p className="text-text-primary">应用名称：{result.app.name}</p>
+              <p className="text-text-secondary break-all">包名：{result.app.package_name}</p>
+              <p className="text-text-secondary">版本：v{result.version.version_name} (code: {result.version.version_code})</p>
+              <p className="text-text-secondary">SDK：min {result.version.min_sdk} / target {result.version.target_sdk}</p>
+              <p className="text-text-secondary break-all">权限：{parsePermissions(result.version.permissions).join(', ') || '无'}</p>
+              {result.version.file_hash && (
+                <p className="text-xs text-text-muted break-all">SHA-256：{result.version.file_hash.slice(0, 16)}...</p>
+              )}
+            </div>
+          </div>
+          <div className="flex gap-2 mt-4">
+            <button
+              onClick={() => navigate('/admin')}
+              className="px-4 h-9 bg-primary text-white text-sm font-medium rounded-lg hover:bg-primary-dark transition-colors"
+            >
+              返回列表
+            </button>
+            <button
+              onClick={() => setResult(null)}
+              className="px-4 h-9 border border-border text-sm rounded-lg hover:bg-surface transition-colors"
+            >
+              继续上传
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Upload progress */}
+      {uploading && (
+        <div className="mb-4">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-sm font-bold">上传进度</span>
+            <span className="text-sm font-bold text-primary">{progress}%</span>
+          </div>
+          <div className="w-full h-2 bg-surface rounded-full overflow-hidden">
+            <div
+              className="h-full bg-primary rounded-full transition-all duration-200"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
         </div>
       )}
 
       {/* Drop zone */}
-      {!file ? (
+      {!file && !result ? (
         <div
           onDragOver={(e) => { e.preventDefault(); setDragOver(true) }}
           onDragLeave={() => setDragOver(false)}
           onDrop={handleDrop}
-          className={`border-2 border-dashed rounded-xl p-10 md:p-16 text-center cursor-pointer transition-colors ${
+          className={`flex flex-col items-center justify-center gap-3 border-2 border-dashed rounded-xl p-10 md:p-16 text-center cursor-pointer transition-colors ${
             dragOver
               ? 'border-primary bg-primary/5'
               : 'border-border hover:border-primary/50 hover:bg-surface'
@@ -86,37 +171,55 @@ export default function UploadPage() {
             input.click()
           }}
         >
-          <Upload size={isMobile ? 36 : 48} className="text-text-muted mx-auto mb-3" />
-          <p className="text-text-secondary mb-1">
-            拖拽 APK 文件到此处，或<a className="text-primary hover:underline">点击选择文件</a>
+          <UploadCloud size={isMobile ? 36 : 48} className="text-text-muted" />
+          <p className="text-text-secondary">
+            拖拽 APK 文件到此处上传，或<span className="text-primary">点击选择文件</span>
           </p>
-          <p className="text-xs text-text-muted">仅支持 .apk 格式，最大 200MB</p>
+          <p className="text-xs text-text-muted">仅支持 .apk 格式 · 最大 1 GB</p>
         </div>
-      ) : (
+      ) : file ? (
         <div className="space-y-4">
           {/* File info */}
           <div className="flex items-center gap-3 p-4 bg-surface border border-border rounded-xl">
             <FilePlus size={20} className="text-primary" />
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium truncate">{file.name}</p>
-              <p className="text-xs text-text-secondary">{(file.size / 1024 / 1024).toFixed(1)} MB</p>
+              <p className="text-xs text-text-secondary">{formatFileSize(file.size)}</p>
             </div>
-            <button
-              onClick={() => setFile(null)}
-              className="p-1.5 text-text-secondary hover:text-danger rounded-lg hover:bg-danger/5"
-            >
-              <X size={18} />
-            </button>
+            {!uploading && (
+              <button
+                onClick={() => setFile(null)}
+                className="p-1.5 text-text-secondary hover:text-danger rounded-lg hover:bg-danger/5"
+              >
+                <X size={18} />
+              </button>
+            )}
           </div>
 
           {/* Category */}
           <div>
             <label className="block text-sm font-medium mb-1.5">分类</label>
+            <div className="flex flex-wrap gap-2 mb-2">
+              {categoryOptions.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setCategory((prev) => (prev === cat ? '' : cat))}
+                  className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
+                    category === cat
+                      ? 'bg-primary text-white'
+                      : 'bg-surface border border-border text-text-secondary hover:border-primary hover:text-primary'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
             <input
               type="text"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              placeholder="如: 工具、媒体、社交、开发"
+              placeholder="点击上方标签快速选择，或手动输入自定义分类"
               className="w-full h-11 px-3 bg-surface border border-border rounded-lg text-sm focus:outline-none focus:border-primary"
             />
           </div>
@@ -142,7 +245,7 @@ export default function UploadPage() {
             {uploading ? '上传中...' : '开始上传'}
           </button>
         </div>
-      )}
+      ) : null}
     </AdminLayout>
   )
 }

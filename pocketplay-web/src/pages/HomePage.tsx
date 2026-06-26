@@ -83,7 +83,7 @@ export default function HomePage() {
             {searchQuery ? `搜索: "${searchQuery}"` : '所有应用'}
           </h2>
           <span className="text-sm text-text-secondary">
-            {apps.length} 个应用
+            共 {apps.length} 个应用
           </span>
         </div>
 

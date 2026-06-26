@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
 import { AdminLayout } from '@/layouts/AdminLayout'
 import { useAuth } from '@/contexts/AuthContext'
+import { useResponsive } from '@/hooks/useResponsive'
 import { usersService } from '@/services/users'
 import { formatDate } from '@/utils/format'
-import { UserPlus, Trash2, Shield, User } from 'lucide-react'
+import { UserPlus, Trash2, Shield } from 'lucide-react'
 import type { User as UserType } from '@/types/app'
 
 export default function UserPage() {
@@ -12,9 +13,10 @@ export default function UserPage() {
   const [showForm, setShowForm] = useState(false)
   const [newUsername, setNewUsername] = useState('')
   const [newPassword, setNewPassword] = useState('')
-  const [newRole, setNewRole] = useState('viewer')
+  const [newRole, setNewRole] = useState('user')
   const [creating, setCreating] = useState(false)
   const { user: currentUser } = useAuth()
+  const { isMobile } = useResponsive()
 
   useEffect(() => {
     loadUsers()
@@ -48,6 +50,18 @@ export default function UserPage() {
     }
   }
 
+  const handleChangeRole = async (user: UserType) => {
+    const nextRole = user.role === 'admin' ? 'user' : 'admin'
+    const label = nextRole === 'admin' ? '管理员' : '普通用户'
+    if (!confirm(`确定将「${user.username}」的角色改为${label}？`)) return
+    try {
+      await usersService.updateRole(user.id, nextRole)
+      setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, role: nextRole } : u)))
+    } catch (err: any) {
+      alert(err.message || '修改角色失败')
+    }
+  }
+
   const handleDelete = async (user: UserType) => {
     if (!confirm(`确定删除用户「${user.username}」？`)) return
     try {
@@ -58,6 +72,8 @@ export default function UserPage() {
     }
   }
 
+  const isSelf = (u: UserType) => u.id === currentUser?.user_id
+
   return (
     <AdminLayout>
       <div className="flex items-center justify-between mb-6">
@@ -67,7 +83,7 @@ export default function UserPage() {
           className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary-dark transition-colors"
         >
           <UserPlus size={16} />
-          添加用户
+          创建用户
         </button>
       </div>
 
@@ -102,7 +118,7 @@ export default function UserPage() {
               onChange={(e) => setNewRole(e.target.value)}
               className="w-full h-10 px-3 bg-surface border border-border rounded-lg text-sm focus:outline-none focus:border-primary"
             >
-              <option value="viewer">用户 (viewer)</option>
+              <option value="user">普通用户 (user)</option>
               <option value="admin">管理员 (admin)</option>
             </select>
           </div>
@@ -129,41 +145,98 @@ export default function UserPage() {
         <div className="flex justify-center py-10">
           <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
         </div>
-      ) : (
+      ) : isMobile ? (
+        /* Mobile: card list */
         <div className="space-y-2">
           {users.map((u) => (
-            <div
-              key={u.id}
-              className="flex items-center justify-between bg-card border border-border rounded-xl p-3"
-            >
-              <div className="flex items-center gap-3">
-                <div className={`w-9 h-9 rounded-full flex items-center justify-center ${
-                  u.role === 'admin' ? 'bg-primary/10 text-primary' : 'bg-surface text-text-secondary'
-                }`}>
-                  {u.role === 'admin' ? <Shield size={18} /> : <User size={18} />}
-                </div>
+            <div key={u.id} className="bg-card border border-border rounded-xl p-3 space-y-2">
+              <div className="flex items-center justify-between">
                 <div>
                   <div className="font-medium text-sm">{u.username}</div>
-                  <div className="text-xs text-text-secondary">
-                    {u.role === 'admin' ? '管理员' : '用户'} · {formatDate(u.created_at)}
-                  </div>
+                  <div className="text-xs text-text-secondary">{formatDate(u.created_at)}</div>
                 </div>
+                <RoleBadge role={u.role} />
               </div>
-              {u.id !== currentUser?.user_id && (
+              <div className="flex gap-2">
                 <button
-                  onClick={() => handleDelete(u)}
-                  className="p-2 text-text-secondary hover:text-danger hover:bg-danger/5 rounded-lg transition-colors"
+                  onClick={() => handleChangeRole(u)}
+                  disabled={isSelf(u)}
+                  className="flex-1 flex items-center justify-center gap-1 px-3 py-1.5 text-xs border border-border rounded-lg hover:bg-surface disabled:opacity-40"
                 >
-                  <Trash2 size={16} />
+                  <Shield size={12} />修改角色
                 </button>
-              )}
+                {!isSelf(u) && (
+                  <button
+                    onClick={() => handleDelete(u)}
+                    className="flex items-center justify-center gap-1 px-3 py-1.5 text-xs border border-danger/30 text-danger rounded-lg hover:bg-danger/5"
+                  >
+                    <Trash2 size={12} />删除
+                  </button>
+                )}
+              </div>
             </div>
           ))}
-          {users.length === 0 && (
-            <p className="text-center text-text-secondary py-10">暂无用户</p>
-          )}
+          {users.length === 0 && <p className="text-center text-text-secondary py-10">暂无用户</p>}
+        </div>
+      ) : (
+        /* Desktop: table */
+        <div className="bg-card border border-border rounded-xl overflow-hidden">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border bg-surface">
+                <th className="text-left px-4 py-3 font-medium text-text-secondary w-16">ID</th>
+                <th className="text-left px-4 py-3 font-medium text-text-secondary">用户名</th>
+                <th className="text-left px-4 py-3 font-medium text-text-secondary">角色</th>
+                <th className="text-left px-4 py-3 font-medium text-text-secondary">创建时间</th>
+                <th className="text-right px-4 py-3 font-medium text-text-secondary">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((u) => (
+                <tr key={u.id} className="border-b border-border hover:bg-surface/50">
+                  <td className="px-4 py-3 text-text-secondary">{u.id}</td>
+                  <td className="px-4 py-3 font-medium">{u.username}</td>
+                  <td className="px-4 py-3"><RoleBadge role={u.role} /></td>
+                  <td className="px-4 py-3 text-text-secondary">{formatDate(u.created_at)}</td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center justify-end gap-1">
+                      <button
+                        onClick={() => handleChangeRole(u)}
+                        disabled={isSelf(u)}
+                        className="p-2 text-text-secondary hover:text-primary hover:bg-surface rounded-lg transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
+                        title="修改角色"
+                      >
+                        <Shield size={15} />
+                      </button>
+                      <button
+                        onClick={() => handleDelete(u)}
+                        disabled={isSelf(u)}
+                        className="p-2 text-text-secondary hover:text-danger hover:bg-danger/5 rounded-lg transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
+                        title="删除"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {users.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-4 py-10 text-center text-text-secondary">暂无用户</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
       )}
     </AdminLayout>
+  )
+}
+
+function RoleBadge({ role }: { role: 'admin' | 'user' }) {
+  return role === 'admin' ? (
+    <span className="inline-block px-3 py-0.5 bg-primary text-white rounded-full text-xs font-bold">管理员</span>
+  ) : (
+    <span className="inline-block px-3 py-0.5 bg-surface border border-border text-text-secondary rounded-full text-xs">普通用户</span>
   )
 }

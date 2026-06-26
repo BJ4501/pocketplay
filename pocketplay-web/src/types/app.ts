@@ -23,13 +23,14 @@ export interface AppVersion {
   permissions: string
   change_log: string
   downloads: number
+  file_hash?: string
   created_at: string
 }
 
 export interface User {
   id: number
   username: string
-  role: 'admin' | 'viewer'
+  role: 'admin' | 'user'
   created_at: string
   updated_at: string
 }
@@ -48,7 +49,7 @@ export interface LoginResponse {
 
 export interface PublicSettings {
   site_name: string
-  access_mode: 'public' | 'login'
+  access_mode: 'public' | 'login_required'
 }
 
 export interface PaginatedResponse<T> {

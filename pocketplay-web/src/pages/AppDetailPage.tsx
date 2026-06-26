@@ -5,7 +5,7 @@ import { MainLayout } from '@/layouts/MainLayout'
 import { useResponsive } from '@/hooks/useResponsive'
 import { formatFileSize, formatDate, parsePermissions } from '@/utils/format'
 import type { AppInfo } from '@/types/app'
-import { ArrowLeft, Download, Shield, Layers, CheckCircle } from 'lucide-react'
+import { ArrowLeft, Download, CheckCircle } from 'lucide-react'
 
 export default function AppDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -58,16 +58,18 @@ export default function AppDetailPage() {
   const perms = defaultVersion ? parsePermissions(defaultVersion.permissions) : []
 
   return (
-    <MainLayout>
+    <MainLayout mobileHeader={{ title: '应用详情', backTo: '/' }}>
       <div className="max-w-4xl mx-auto px-4 py-4 md:py-6">
-        {/* Back button */}
-        <Link
-          to="/"
-          className="inline-flex items-center gap-1.5 text-sm text-text-secondary hover:text-text-primary mb-4 transition-colors"
-        >
-          <ArrowLeft size={16} />
-          <span>返回</span>
-        </Link>
+        {/* Back button (desktop only; mobile uses the top bar) */}
+        {!isMobile && (
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 text-sm text-text-secondary hover:text-text-primary mb-4 transition-colors"
+          >
+            <ArrowLeft size={16} />
+            <span>返回</span>
+          </Link>
+        )}
 
         {/* App info */}
         <div className={`flex gap-4 md:gap-6 ${isMobile ? '' : 'items-start'}`}>
@@ -77,7 +79,7 @@ export default function AppDetailPage() {
           }`}>
             {app.icon_path ? (
               <img
-                src={`/api/icons/${app.icon_path}`}
+                src={appsService.getIconUrl(app.id)}
                 alt={app.name}
                 className={`object-contain ${isMobile ? 'w-14 h-14' : 'w-20 h-20'}`}
               />
@@ -135,10 +137,7 @@ export default function AppDetailPage() {
         {/* Permissions */}
         {perms.length > 0 && (
           <div className="mt-6">
-            <h3 className="flex items-center gap-2 text-base font-semibold mb-3">
-              <Shield size={18} className="text-text-secondary" />
-              应用权限
-            </h3>
+            <h3 className="text-base font-semibold mb-3">应用权限</h3>
             <div className="flex flex-wrap gap-2">
               {perms.map((perm) => (
                 <span
@@ -155,10 +154,7 @@ export default function AppDetailPage() {
         {/* Versions */}
         {app.versions && app.versions.length > 0 && (
           <div className="mt-6">
-            <h3 className="flex items-center gap-2 text-base font-semibold mb-3">
-              <Layers size={18} className="text-text-secondary" />
-              所有版本 ({app.versions.length})
-            </h3>
+            <h3 className="text-base font-semibold mb-3">所有版本 ({app.versions.length})</h3>
             <div className="space-y-2">
               {app.versions.map((version) => (
                 <div
@@ -169,30 +165,45 @@ export default function AppDetailPage() {
                       : 'border-border'
                   }`}
                 >
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium text-sm">v{version.version_name}</span>
-                      {version.id === app.default_version_id && (
-                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 bg-primary/10 text-primary text-[11px] font-medium rounded-full">
-                          <CheckCircle size={11} />
-                          默认
-                        </span>
+                  <div className="flex items-center gap-3 flex-1 min-w-0">
+                    {/* Version icon */}
+                    <div className="w-11 h-11 rounded-md bg-surface border border-border flex items-center justify-center shrink-0 p-1">
+                      {app.icon_path ? (
+                        <img
+                          src={appsService.getIconUrl(app.id)}
+                          alt={app.name}
+                          className="w-full h-full object-contain"
+                        />
+                      ) : (
+                        <span className="text-sm font-bold text-primary">{app.name.charAt(0)}</span>
                       )}
                     </div>
-                    <div className="text-xs text-text-secondary mt-0.5">
-                      {formatFileSize(version.file_size)} · {formatDate(version.created_at)}
-                      {version.change_log && (
-                        <span className="ml-2 text-text-muted">{version.change_log}</span>
-                      )}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium text-sm">v{version.version_name}</span>
+                        {version.id === app.default_version_id && (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 bg-primary/10 text-primary text-[11px] font-medium rounded-full">
+                            <CheckCircle size={11} />
+                            默认
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs text-text-secondary mt-0.5 truncate">
+                        {formatFileSize(version.file_size)} · {formatDate(version.created_at)} · SDK {version.min_sdk}-{version.target_sdk}
+                        {version.change_log && (
+                          <span className="ml-2 text-text-muted">{version.change_log}</span>
+                        )}
+                      </div>
                     </div>
                   </div>
                   <button
                     onClick={() => handleDownload(version.id)}
-                    className={`flex items-center justify-center rounded-lg bg-primary text-white hover:bg-primary-dark transition-colors shrink-0 ${
-                      isMobile ? 'w-9 h-9' : 'w-10 h-10'
+                    className={`flex items-center justify-center gap-1.5 rounded-lg bg-primary text-white hover:bg-primary-dark transition-colors shrink-0 ${
+                      isMobile ? 'w-9 h-9' : 'h-9 px-4'
                     }`}
                   >
-                    <Download size={isMobile ? 16 : 18} />
+                    <Download size={isMobile ? 16 : 16} />
+                    {!isMobile && <span className="text-sm font-bold">下载</span>}
                   </button>
                 </div>
               ))}

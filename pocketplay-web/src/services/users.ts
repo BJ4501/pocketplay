@@ -10,6 +10,10 @@ export const usersService = {
     return api.post('/users', data)
   },
 
+  updateRole(id: number, role: string) {
+    return api.put(`/users/${id}/role`, { role })
+  },
+
   delete(id: number) {
     return api.delete(`/users/${id}`)
   },

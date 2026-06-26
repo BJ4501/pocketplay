@@ -3,8 +3,8 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useResponsive } from '@/hooks/useResponsive'
 import { useAtom } from 'jotai'
 import { searchQueryAtom } from '@/atoms/apps'
-import { mobileMenuOpenAtom } from '@/atoms/ui'
-import { Play, Search, Menu, Settings, LogOut } from 'lucide-react'
+import { mobileMenuOpenAtom, themeAtom } from '@/atoms/ui'
+import { Play, Search, Menu, Settings, LogOut, Sun, Moon } from 'lucide-react'
 import { useState, useRef, useEffect } from 'react'
 import { SITE_NAME } from '@/utils/constants'
 
@@ -13,6 +13,7 @@ export function AppHeader() {
   const { isMobile } = useResponsive()
   const [searchInput, setSearchInput] = useAtom(searchQueryAtom)
   const [, setMobileMenuOpen] = useAtom(mobileMenuOpenAtom)
+  const [theme, toggleTheme] = useAtom(themeAtom)
   const [showDropdown, setShowDropdown] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
@@ -40,15 +41,13 @@ export function AppHeader() {
 
   return (
     <header className="sticky top-0 z-50 bg-card border-b border-border">
-      <div className="max-w-7xl mx-auto px-4 h-14 flex items-center gap-3">
+      <div className="max-w-7xl mx-auto px-4 h-14 md:h-16 flex items-center gap-3">
         {/* Logo */}
         <Link to="/" className="flex items-center gap-2 shrink-0">
           <Play size={isMobile ? 20 : 24} className="text-primary" />
-          {!isMobile && (
-            <span className="text-lg font-bold text-text-primary">
-              {SITE_NAME}
-            </span>
-          )}
+          <span className="text-lg font-bold text-text-primary">
+            {SITE_NAME}
+          </span>
         </Link>
 
         {/* Search */}
@@ -73,6 +72,13 @@ export function AppHeader() {
         {/* Navigation */}
         {!isMobile && (
           <nav className="flex items-center gap-1">
+            <button
+              onClick={() => toggleTheme()}
+              className="w-9 h-9 flex items-center justify-center text-text-secondary hover:text-text-primary hover:bg-surface rounded-lg transition-colors"
+              title={theme === 'dark' ? '切换到浅色' : '切换到深色'}
+            >
+              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
             {isAdmin && (
               <Link
                 to="/admin"
@@ -86,7 +92,7 @@ export function AppHeader() {
               <div className="relative" ref={dropdownRef}>
                 <button
                   onClick={() => setShowDropdown(!showDropdown)}
-                  className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-white text-sm font-bold hover:bg-primary-dark transition-colors"
+                  className="w-9 h-9 rounded-full bg-primary flex items-center justify-center text-white text-sm font-bold hover:bg-primary-dark transition-colors"
                 >
                   {user.username.charAt(0).toUpperCase()}
                 </button>
@@ -115,6 +121,17 @@ export function AppHeader() {
               </Link>
             )}
           </nav>
+        )}
+
+        {/* Mobile theme toggle */}
+        {isMobile && (
+          <button
+            onClick={() => toggleTheme()}
+            className="w-8 h-8 flex items-center justify-center rounded-lg text-text-secondary hover:bg-surface transition-colors"
+            title={theme === 'dark' ? '切换到浅色' : '切换到深色'}
+          >
+            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
         )}
 
         {/* Mobile menu button */}

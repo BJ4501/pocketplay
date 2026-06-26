@@ -1,5 +1,12 @@
 import api from './api'
-import type { AppInfo, PaginatedResponse } from '@/types/app'
+import type { AppInfo, AppVersion, PaginatedResponse } from '@/types/app'
+
+// 给 <img>/下载等原生请求的 URL 附加 token（这些请求无法设置 Authorization 头）。
+// 仅在已登录时附加；公开模式下 GET 本就放行，附加也无副作用。
+function withToken(url: string): string {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
+  return token ? `${url}?token=${encodeURIComponent(token)}` : url
+}
 
 export const appsService = {
   list(params?: { search?: string; category?: string; page?: number; page_size?: number }) {
@@ -14,10 +21,19 @@ export const appsService = {
     return api.get<{ code: number; data: string[] }>('/apps/categories')
   },
 
-  upload(formData: FormData) {
-    return api.post('/apps/upload', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    })
+  upload(formData: FormData, onProgress?: (percent: number) => void) {
+    return api.post<{ code: number; data: { app: AppInfo; version: AppVersion } }>(
+      '/apps/upload',
+      formData,
+      {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        onUploadProgress: (e) => {
+          if (onProgress && e.total) {
+            onProgress(Math.round((e.loaded / e.total) * 100))
+          }
+        },
+      }
+    )
   },
 
   update(id: number, data: { name?: string; description?: string; category?: string }) {
@@ -37,6 +53,10 @@ export const appsService = {
   },
 
   getDownloadUrl(versionId: number) {
-    return `/api/download/${versionId}`
+    return withToken(`/api/download/${versionId}`)
+  },
+
+  getIconUrl(appId: number) {
+    return withToken(`/api/apps/${appId}/icon`)
   },
 }

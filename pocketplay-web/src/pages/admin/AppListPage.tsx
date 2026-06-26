@@ -1,48 +1,49 @@
-import { useState, useEffect } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { AdminLayout } from '@/layouts/AdminLayout'
-import { useResponsive } from '@/hooks/useResponsive'
-import { appsService } from '@/services/apps'
-import type { AppInfo } from '@/types/app'
-import { Plus, Pencil, Layers, Trash2 } from 'lucide-react'
+import { useState, useEffect } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { AdminLayout } from "@/layouts/AdminLayout";
+import { useResponsive } from "@/hooks/useResponsive";
+import { appsService } from "@/services/apps";
+import type { AppInfo } from "@/types/app";
+import { Plus, Pencil, Layers, Trash2 } from "lucide-react";
 
 export default function AppListPage() {
-  const [apps, setApps] = useState<AppInfo[]>([])
-  const [loading, setLoading] = useState(true)
-  const { isMobile } = useResponsive()
-  const navigate = useNavigate()
+  const [apps, setApps] = useState<AppInfo[]>([]);
+  const [loading, setLoading] = useState(true);
+  const { isMobile } = useResponsive();
+  const navigate = useNavigate();
 
   useEffect(() => {
-    loadApps()
-  }, [])
+    loadApps();
+  }, []);
 
   const loadApps = async () => {
     try {
-      const res = await appsService.list({ page_size: 100 })
-      setApps(res.data.data?.apps || [])
+      const res = await appsService.list({ page_size: 100 });
+      setApps(res.data.data?.apps || []);
     } catch (err) {
-      console.error('Failed to load apps:', err)
+      console.error("Failed to load apps:", err);
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   const handleDelete = async (app: AppInfo) => {
-    if (!confirm(`确定删除「${app.name}」及其所有版本？此操作不可撤销。`)) return
+    if (!confirm(`确定删除「${app.name}」及其所有版本？此操作不可撤销。`))
+      return;
     try {
-      await appsService.delete(app.id)
-      setApps((prev) => prev.filter((a) => a.id !== app.id))
+      await appsService.delete(app.id);
+      setApps((prev) => prev.filter((a) => a.id !== app.id));
     } catch (err: any) {
-      alert(err.message || '删除失败')
+      alert(err.message || "删除失败");
     }
-  }
+  };
 
   if (isMobile) {
     return (
       <AdminLayout>
         <div className="space-y-3">
           <button
-            onClick={() => navigate('/admin/upload')}
+            onClick={() => navigate("/admin/upload")}
             className="w-full h-11 bg-primary text-white rounded-xl font-medium flex items-center justify-center gap-2"
           >
             <Plus size={18} />
@@ -60,16 +61,32 @@ export default function AppListPage() {
                 className="bg-card border border-border rounded-xl p-3 space-y-2"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-primary/20 to-purple-500/20 flex items-center justify-center">
-                    <span className="text-sm font-bold text-primary">{app.name.charAt(0)}</span>
+                  <div className="w-10 h-10 rounded-lg bg-surface border border-border flex items-center justify-center shrink-0 p-1">
+                    {app.icon_path ? (
+                      <img
+                        src={appsService.getIconUrl(app.id)}
+                        alt={app.name}
+                        className="w-full h-full object-contain"
+                      />
+                    ) : (
+                      <span className="text-sm font-bold text-primary">
+                        {app.name.charAt(0)}
+                      </span>
+                    )}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="font-medium text-sm truncate">{app.name}</div>
-                    <div className="text-xs text-text-secondary truncate">{app.package_name}</div>
+                    <div className="font-medium text-sm truncate">
+                      {app.name}
+                    </div>
+                    <div className="text-xs text-text-secondary truncate">
+                      {app.package_name}
+                    </div>
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 text-xs text-text-muted">
-                  <span className="px-1.5 py-0.5 bg-surface rounded text-[11px]">{app.category}</span>
+                  <span className="px-1.5 py-0.5 bg-surface rounded text-[11px]">
+                    {app.category}
+                  </span>
                   <span>{app.versions?.length || 0}个版本</span>
                 </div>
                 <div className="flex gap-2">
@@ -77,19 +94,22 @@ export default function AppListPage() {
                     onClick={() => navigate(`/admin/edit/${app.id}`)}
                     className="flex-1 flex items-center justify-center gap-1 px-3 py-1.5 text-xs border border-border rounded-lg hover:bg-surface"
                   >
-                    <Pencil size={12} />编辑
+                    <Pencil size={12} />
+                    编辑
                   </button>
                   <button
                     onClick={() => navigate(`/admin/versions/${app.id}`)}
                     className="flex-1 flex items-center justify-center gap-1 px-3 py-1.5 text-xs border border-border rounded-lg hover:bg-surface"
                   >
-                    <Layers size={12} />版本
+                    <Layers size={12} />
+                    版本
                   </button>
                   <button
                     onClick={() => handleDelete(app)}
                     className="flex items-center justify-center gap-1 px-3 py-1.5 text-xs border border-danger/30 text-danger rounded-lg hover:bg-danger/5"
                   >
-                    <Trash2 size={12} />删除
+                    <Trash2 size={12} />
+                    删除
                   </button>
                 </div>
               </div>
@@ -97,7 +117,7 @@ export default function AppListPage() {
           )}
         </div>
       </AdminLayout>
-    )
+    );
   }
 
   return (
@@ -122,29 +142,58 @@ export default function AppListPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-surface">
-                <th className="text-left px-4 py-3 font-medium text-text-secondary">应用</th>
-                <th className="text-left px-4 py-3 font-medium text-text-secondary">包名</th>
-                <th className="text-left px-4 py-3 font-medium text-text-secondary">分类</th>
-                <th className="text-center px-4 py-3 font-medium text-text-secondary">版本数</th>
-                <th className="text-right px-4 py-3 font-medium text-text-secondary">操作</th>
+                <th className="text-left px-4 py-3 font-medium text-text-secondary">
+                  应用
+                </th>
+                <th className="text-left px-4 py-3 font-medium text-text-secondary">
+                  包名
+                </th>
+                <th className="text-left px-4 py-3 font-medium text-text-secondary">
+                  分类
+                </th>
+                <th className="text-center px-4 py-3 font-medium text-text-secondary whitespace-nowrap">
+                  版本数量
+                </th>
+                <th className="text-right px-4 py-3 font-medium text-text-secondary">
+                  操作
+                </th>
               </tr>
             </thead>
             <tbody>
               {apps.map((app) => (
-                <tr key={app.id} className="border-b border-border hover:bg-surface/50">
+                <tr
+                  key={app.id}
+                  className="border-b border-border hover:bg-surface/50"
+                >
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary/20 to-purple-500/20 flex items-center justify-center">
-                        <span className="text-xs font-bold text-primary">{app.name.charAt(0)}</span>
+                      <div className="w-8 h-8 rounded-lg bg-surface border border-border flex items-center justify-center shrink-0 p-1">
+                        {app.icon_path ? (
+                          <img
+                            src={appsService.getIconUrl(app.id)}
+                            alt={app.name}
+                            className="w-full h-full object-contain"
+                          />
+                        ) : (
+                          <span className="text-xs font-bold text-primary">
+                            {app.name.charAt(0)}
+                          </span>
+                        )}
                       </div>
                       <span className="font-medium">{app.name}</span>
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-text-secondary font-mono text-xs">{app.package_name}</td>
-                  <td className="px-4 py-3">
-                    <span className="px-2 py-0.5 bg-surface border border-border rounded text-xs">{app.category}</span>
+                  <td className="px-4 py-3 text-text-secondary font-mono text-xs">
+                    {app.package_name}
                   </td>
-                  <td className="px-4 py-3 text-center">{app.versions?.length || 0}</td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <span className="inline-block px-2 py-0.5 bg-surface border border-border rounded text-xs whitespace-nowrap">
+                      {app.category}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-center">
+                    {app.versions?.length || 0}
+                  </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-1">
                       <Link
@@ -174,7 +223,10 @@ export default function AppListPage() {
               ))}
               {apps.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-10 text-center text-text-secondary">
+                  <td
+                    colSpan={5}
+                    className="px-4 py-10 text-center text-text-secondary"
+                  >
                     暂无应用，点击上方按钮上传 APK
                   </td>
                 </tr>
@@ -184,5 +236,5 @@ export default function AppListPage() {
         </div>
       )}
     </AdminLayout>
-  )
+  );
 }
