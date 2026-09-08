@@ -14,17 +14,21 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
-// pkgNameRegex 安卓包名格式：以字母开头的若干段，用 . 分隔，每段允许字母数字下划线。
-// 不允许出现路径分隔符、空格、点点等危险字符。
-var pkgNameRegex = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$`)
+// pkgSegmentRegex 安卓包名的单段格式：Java 标识符规则——首字符是字母、下划线或 $，
+// 其余可以是字母、数字、下划线或 $。不允许路径分隔符、空格等危险字符。
+var pkgSegmentRegex = regexp.MustCompile(`^[A-Za-z_$][A-Za-z0-9_$]*$`)
 
-// versionSegmentRegex 文件名片段允许的字符集（用于 versionName 等参与拼路径的字段）
-var versionSegmentRegex = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+// maxVersionNameLen 归一化后允许的版本名最大长度（按字符数计，兼容中文）
+const maxVersionNameLen = 64
 
 // ValidatePackageName 校验安卓包名格式，不合法时返回错误。
-// 用于拒绝伪造或被精心构造的 APK 中包含路径穿越字符的 packageName。
+//
+// 存储路径已不再使用包名（见 ApkRelPath），因此这里只做业务校验：
+// 要求至少两段、每段符合 Java 标识符规则。相比过去"每段必须以字母开头"，
+// 现在允许下划线/$ 开头，避免合法 APK（如 com._foo.bar）被误拒。
 func ValidatePackageName(name string) error {
 	if name == "" {
 		return errors.New("包名为空")
@@ -32,28 +36,45 @@ func ValidatePackageName(name string) error {
 	if len(name) > 255 {
 		return errors.New("包名过长")
 	}
-	if !pkgNameRegex.MatchString(name) {
-		return fmt.Errorf("非法包名格式: %q", name)
+	segments := strings.Split(name, ".")
+	if len(segments) < 2 {
+		return fmt.Errorf("非法包名格式（至少两段）: %q", name)
+	}
+	for _, seg := range segments {
+		if !pkgSegmentRegex.MatchString(seg) {
+			return fmt.Errorf("非法包名格式: %q", name)
+		}
 	}
 	return nil
 }
 
-// SanitizePathSegment 校验单个路径片段是否安全（不含分隔符、不含 ..、不含控制字符）。
-// 用于版本名、文件名等需要参与路径拼接的字符串。
-func SanitizePathSegment(name string) (string, error) {
-	if name == "" {
-		return "", errors.New("路径片段为空")
+// NormalizeVersionName 把 APK 内的 versionName 归一化成可安全展示与存储的字符串。
+//
+// 真实世界的版本名形态很多：`1.0.0 (build 123)`、`v2.1-beta+42`、中文说明等，
+// 过去只允许 `A-Za-z0-9._-` 会直接拒收这些合法 APK。由于存储路径已经不再
+// 依赖版本名，这里只需去掉控制字符与路径分隔符、压缩空白，而不是拒绝上传。
+func NormalizeVersionName(name string) (string, error) {
+	var b strings.Builder
+	for _, r := range name {
+		switch {
+		case r == '/' || r == '\\':
+			// 版本名会出现在下载文件名里，路径分隔符统一替换掉
+			b.WriteRune('_')
+		case r < 0x20 || r == 0x7F:
+			// 控制字符（含换行）丢弃，防止污染日志与响应头
+		default:
+			b.WriteRune(r)
+		}
 	}
-	if len(name) > 64 {
-		return "", errors.New("路径片段过长")
+
+	normalized := strings.Join(strings.Fields(b.String()), " ")
+	if normalized == "" {
+		return "", errors.New("版本名为空")
 	}
-	if strings.Contains(name, "..") {
-		return "", fmt.Errorf("非法路径片段（含 ..）: %q", name)
+	if utf8.RuneCountInString(normalized) > maxVersionNameLen {
+		return "", fmt.Errorf("版本名过长（最多 %d 个字符）", maxVersionNameLen)
 	}
-	if !versionSegmentRegex.MatchString(name) {
-		return "", fmt.Errorf("非法路径片段（只允许 A-Z a-z 0-9 . _ -）: %q", name)
-	}
-	return name, nil
+	return normalized, nil
 }
 
 // =============================================================================

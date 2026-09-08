@@ -292,14 +292,16 @@ func (h *AppsHandler) UploadApk(c *gin.Context) {
 		return
 	}
 
-	// === 安全校验：包名 / 版本名格式 ===
-	// 防止攻击者通过精心构造的 APK 让 packageName / versionName 包含路径穿越字符
+	// === 业务校验：包名格式；版本名归一化 ===
+	// 落盘路径只由 ID 与 versionCode 决定，这两个字段不再参与路径拼接，
+	// 因此校验只需保证数据本身合理：包名符合 Java 包名规则，版本名去掉
+	// 控制字符与路径分隔符后非空（`1.0.0 (build 42)` 这类版本名不再被拒收）。
 	if err := utils.ValidatePackageName(apkInfo.PackageName); err != nil {
 		os.Remove(tempPath)
 		utils.BadRequest(c, "包名不合法: "+err.Error())
 		return
 	}
-	safeVersionName, err := utils.SanitizePathSegment(apkInfo.VersionName)
+	versionName, err := utils.NormalizeVersionName(apkInfo.VersionName)
 	if err != nil {
 		os.Remove(tempPath)
 		utils.BadRequest(c, "版本名不合法: "+err.Error())
@@ -387,7 +389,7 @@ func (h *AppsHandler) UploadApk(c *gin.Context) {
 
 		version = models.AppVersion{
 			AppID:       app.ID,
-			VersionName: safeVersionName,
+			VersionName: versionName,
 			VersionCode: apkInfo.VersionCode,
 			FileSize:    file.Size,
 			FilePath:    apkRelPath,
