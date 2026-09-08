@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useAtom } from 'jotai'
 import { searchQueryAtom, categoryFilterAtom } from '@/atoms/apps'
+import { useDebounce } from '@/hooks/useDebounce'
 import { appsService } from '@/services/apps'
 import { AppGrid } from '@/components/AppGrid'
 import { MainLayout } from '@/layouts/MainLayout'
@@ -9,6 +10,7 @@ import type { AppInfo } from '@/types/app'
 export default function HomePage() {
   const [searchQuery] = useAtom(searchQueryAtom)
   const [categoryFilter, setCategoryFilter] = useAtom(categoryFilterAtom)
+  const debouncedSearch = useDebounce(searchQuery, 300)
   const [apps, setApps] = useState<AppInfo[]>([])
   const [categories, setCategories] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
@@ -19,13 +21,14 @@ export default function HomePage() {
 
   useEffect(() => {
     loadApps()
-  }, [searchQuery, categoryFilter])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSearch, categoryFilter])
 
   const loadApps = async () => {
     setLoading(true)
     try {
       const res = await appsService.list({
-        search: searchQuery || undefined,
+        search: debouncedSearch || undefined,
         category: categoryFilter || undefined,
       })
       setApps(res.data.data?.apps || [])
