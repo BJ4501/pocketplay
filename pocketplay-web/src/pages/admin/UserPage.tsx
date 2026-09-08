@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { AdminLayout } from '@/layouts/AdminLayout'
+import { Spinner } from '@/components/Spinner'
 import { useAuth } from '@/contexts/AuthContext'
 import { useResponsive } from '@/hooks/useResponsive'
 import { usersService } from '@/services/users'
@@ -143,7 +144,7 @@ export default function UserPage() {
 
       {loading ? (
         <div className="flex justify-center py-10">
-          <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+          <Spinner className="w-6 h-6" />
         </div>
       ) : isMobile ? (
         /* Mobile: card list */

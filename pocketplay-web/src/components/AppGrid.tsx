@@ -1,6 +1,7 @@
 import { useResponsive } from '@/hooks/useResponsive'
 import { AppCard } from '@/components/AppCard'
 import { AppListItem } from '@/components/AppListItem'
+import { Spinner } from '@/components/Spinner'
 import type { AppInfo } from '@/types/app'
 
 interface AppGridProps {
@@ -16,7 +17,7 @@ export function AppGrid({ apps, loading, error, onRetry }: AppGridProps) {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+        <Spinner />
       </div>
     )
   }

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { AdminLayout } from '@/layouts/AdminLayout'
+import { Spinner } from '@/components/Spinner'
 import { appsService } from '@/services/apps'
 import { formatFileSize, formatDate } from '@/utils/format'
 import type { AppInfo, AppVersion } from '@/types/app'
@@ -63,7 +64,7 @@ export default function VersionPage() {
 
       {loading ? (
         <div className="flex justify-center py-10">
-          <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+          <Spinner className="w-6 h-6" />
         </div>
       ) : (
         <div className="space-y-3">

@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { AdminLayout } from "@/layouts/AdminLayout";
 import { useResponsive } from "@/hooks/useResponsive";
 import { Pagination } from "@/components/Pagination";
+import { Spinner } from "@/components/Spinner";
 import { appsService } from "@/services/apps";
 import type { AppInfo } from "@/types/app";
 import { Plus, Pencil, Layers, Trash2 } from "lucide-react";
@@ -61,7 +62,7 @@ export default function AppListPage() {
 
           {loading ? (
             <div className="flex justify-center py-10">
-              <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+              <Spinner className="w-6 h-6" />
             </div>
           ) : (
             apps.map((app) => (
@@ -151,7 +152,7 @@ export default function AppListPage() {
 
       {loading ? (
         <div className="flex justify-center py-10">
-          <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+          <Spinner className="w-6 h-6" />
         </div>
       ) : (
         <div className="bg-card border border-border rounded-xl overflow-hidden">
