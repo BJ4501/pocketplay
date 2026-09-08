@@ -25,16 +25,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const token = localStorage.getItem('token')
     const savedUser = localStorage.getItem('user')
-    if (token && savedUser) {
+    if (!token) {
+      setLoading(false)
+      return
+    }
+
+    // 先用本地缓存乐观渲染，避免刷新闪烁
+    if (savedUser) {
       try {
-        const parsed = JSON.parse(savedUser)
-        setUser(parsed)
+        setUser(JSON.parse(savedUser))
       } catch {
-        localStorage.removeItem('token')
         localStorage.removeItem('user')
       }
     }
-    setLoading(false)
+
+    // 用 /auth/me 校验 token 是否仍有效、角色是否变化；失败则清除登录态
+    let cancelled = false
+    authService
+      .getMe()
+      .then((res) => {
+        if (cancelled) return
+        const data = res.data.data
+        const fresh: AuthUser = {
+          user_id: data.user_id,
+          username: data.username,
+          role: data.role,
+        }
+        localStorage.setItem('user', JSON.stringify(fresh))
+        setUser(fresh)
+      })
+      .catch(() => {
+        if (cancelled) return
+        localStorage.removeItem('token')
+        localStorage.removeItem('user')
+        setUser(null)
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   const login = useCallback(async (data: LoginRequest) => {

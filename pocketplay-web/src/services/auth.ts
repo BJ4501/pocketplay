@@ -7,7 +7,9 @@ export const authService = {
   },
 
   getMe() {
-    return api.get('/auth/me')
+    return api.get<{ code: number; data: { user_id: number; username: string; role: string } }>(
+      '/auth/me'
+    )
   },
 
   changePassword(oldPassword: string, newPassword: string) {
