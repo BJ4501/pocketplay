@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"mime/multipart"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -253,9 +254,14 @@ func (h *AppsHandler) UploadApk(c *gin.Context) {
 		return
 	}
 	tempPath := tmpFile.Name()
-	tmpFile.Close() // 交给 SaveUploadedFile 写入
+	// CreateTemp 建出来是 0600，改成与其他上传文件一致的 0644，
+	// 方便宿主机直接访问挂载卷里的 APK
+	_ = tmpFile.Chmod(0644)
 
-	if err := c.SaveUploadedFile(file, tempPath); err != nil {
+	// 边写盘边算 SHA-256：落盘后再整读一遍文件对 1 GiB 的包意味着多一整轮磁盘 IO
+	fileHash, err := saveAndHash(file, tmpFile)
+	tmpFile.Close()
+	if err != nil {
 		os.Remove(tempPath)
 		utils.InternalError(c, "文件保存失败")
 		return
@@ -303,13 +309,6 @@ func (h *AppsHandler) UploadApk(c *gin.Context) {
 	// 按包名串行化后续的落盘 + 事务，避免同包名并发上传的竞态
 	unlock := lockPackageUpload(apkInfo.PackageName)
 	defer unlock()
-
-	// Calculate SHA-256 hash（临时文件上算，落盘路径此时还未确定）
-	fileHash, err := computeFileHash(tempPath)
-	if err != nil {
-		log.Printf("Warning: failed to compute file hash for %s: %v", tempPath, err)
-		fileHash = ""
-	}
 
 	// 落盘路径在事务内才能确定（依赖 app.ID），失败时需要清理这两个文件
 	var apkAbsPath, iconAbsPath string
@@ -459,16 +458,17 @@ func currentMaxUploadSize(cfg *config.Config) int64 {
 	return cfg.MaxUploadSize
 }
 
-// computeFileHash 计算文件的 SHA-256 哈希值
-func computeFileHash(filePath string) (string, error) {
-	f, err := os.Open(filePath)
+// saveAndHash 把上传的 multipart 文件写入 dst，同时用 io.TeeReader 顺带算出
+// SHA-256，避免落盘后为了算哈希再把整个文件读一遍。
+func saveAndHash(file *multipart.FileHeader, dst io.Writer) (string, error) {
+	src, err := file.Open()
 	if err != nil {
 		return "", err
 	}
-	defer f.Close()
+	defer src.Close()
 
 	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
+	if _, err := io.Copy(dst, io.TeeReader(src, h)); err != nil {
 		return "", err
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
