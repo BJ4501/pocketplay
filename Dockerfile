@@ -1,11 +1,11 @@
 # Multi-stage build for PocketPlay
-# Stage 1: Build frontend (cd pocketplay-web && npm install && npm run build)
+# Stage 1: Build frontend (cd pocketplay-web && yarn install && yarn build)
 FROM node:22-alpine AS frontend-builder
 WORKDIR /app/pocketplay-web
-COPY pocketplay-web/package.json pocketplay-web/package-lock.json* ./
-RUN npm install
+COPY pocketplay-web/package.json pocketplay-web/yarn.lock ./
+RUN yarn install --frozen-lockfile
 COPY pocketplay-web/ ./
-RUN npm run build
+RUN yarn build
 
 # Stage 2: Build backend (cp dist → pocketplay-server/dist, then go build)
 FROM golang:1.26-alpine AS backend-builder

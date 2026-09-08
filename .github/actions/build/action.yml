@@ -30,8 +30,8 @@ runs:
       uses: actions/setup-node@v4
       with:
         node-version: ${{ inputs.node-version }}
-        cache: npm
-        cache-dependency-path: pocketplay-web/package-lock.json
+        cache: yarn
+        cache-dependency-path: pocketplay-web/yarn.lock
 
     - name: Setup Go
       uses: actions/setup-go@v5
@@ -42,18 +42,18 @@ runs:
     - name: Install frontend dependencies
       shell: bash
       working-directory: pocketplay-web
-      run: npm ci
+      run: yarn install --frozen-lockfile
 
     - name: Lint frontend
       if: inputs.run-lint == 'true'
       shell: bash
       working-directory: pocketplay-web
-      run: npm run lint
+      run: yarn lint
 
     - name: Build frontend
       shell: bash
       working-directory: pocketplay-web
-      run: npm run build
+      run: yarn build
 
     - name: Copy frontend dist to backend
       shell: bash
