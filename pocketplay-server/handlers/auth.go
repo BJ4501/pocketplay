@@ -160,7 +160,10 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 	}
 
 	user.Password = string(hashed)
-	database.DB.Save(&user)
+	if err := database.DB.Save(&user).Error; err != nil {
+		utils.InternalError(c, "保存新密码失败")
+		return
+	}
 
 	utils.Success(c, nil)
 }
