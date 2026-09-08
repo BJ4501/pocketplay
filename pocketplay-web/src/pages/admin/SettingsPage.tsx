@@ -1,7 +1,11 @@
 import { useState, useEffect } from 'react'
 import { useSetAtom } from 'jotai'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AdminLayout } from '@/layouts/AdminLayout'
 import { settingsService } from '@/services/settings'
+import { queryKeys } from '@/services/queryKeys'
+import { useToast } from '@/hooks/useToast'
+import { getErrorMessage } from '@/utils/helpers'
 import { accessModeAtom, siteNameAtom } from '@/atoms/settings'
 import { Globe, Shield, CheckCircle, Circle, Save, HardDrive } from 'lucide-react'
 
@@ -13,49 +17,52 @@ export default function SettingsPage() {
   const [siteName, setSiteName] = useState('')
   const [accessMode, setAccessMode] = useState<AccessMode>('public')
   const [uploadMaxMB, setUploadMaxMB] = useState('')
-  const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
   const setAccessModeGlobal = useSetAtom(accessModeAtom)
   const setSiteNameGlobal = useSetAtom(siteNameAtom)
+  const toast = useToast()
+  const queryClient = useQueryClient()
 
+  const settingsQuery = useQuery({
+    queryKey: queryKeys.settings.public,
+    queryFn: settingsService.getPublic,
+  })
+
+  // 表单初值来自服务端，之后由用户编辑
   useEffect(() => {
-    loadSettings()
-  }, [])
+    const data = settingsQuery.data
+    if (!data) return
+    setSiteName(data.site_name)
+    setAccessMode(data.access_mode)
+    setUploadMaxMB(String(Math.round((data.upload_max_size || 0) / BYTES_PER_MB)))
+  }, [settingsQuery.data])
 
-  const loadSettings = async () => {
-    try {
-      const res = await settingsService.getPublic()
-      const data = res.data.data
-      setSiteName(data.site_name)
-      setAccessMode(data.access_mode)
-      setUploadMaxMB(String(Math.round((data.upload_max_size || 0) / BYTES_PER_MB)))
-    } catch (err) {
-      console.error('Failed to load settings:', err)
-    }
-  }
+  const saveMutation = useMutation({
+    mutationFn: (uploadMaxSize: number) =>
+      settingsService.update({
+        site_name: siteName,
+        access_mode: accessMode,
+        upload_max_size: uploadMaxSize,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.settings.public })
+      setAccessModeGlobal(accessMode)
+      setSiteNameGlobal(siteName)
+      setMessage('设置已保存')
+      toast('设置已保存', 'success')
+    },
+    onError: (err) => setMessage(getErrorMessage(err, '保存失败')),
+  })
+  const saving = saveMutation.isPending
 
-  const handleSave = async () => {
+  const handleSave = () => {
     setMessage('')
     const mb = Number(uploadMaxMB)
     if (!Number.isFinite(mb) || mb <= 0) {
       setMessage('上传上限必须是大于 0 的数字（MB）')
       return
     }
-    setSaving(true)
-    try {
-      await settingsService.update({
-        site_name: siteName,
-        access_mode: accessMode,
-        upload_max_size: Math.round(mb * BYTES_PER_MB),
-      })
-      setAccessModeGlobal(accessMode)
-      setSiteNameGlobal(siteName)
-      setMessage('设置已保存')
-    } catch (err: any) {
-      setMessage(err.message || '保存失败')
-    } finally {
-      setSaving(false)
-    }
+    saveMutation.mutate(Math.round(mb * BYTES_PER_MB))
   }
 
   return (

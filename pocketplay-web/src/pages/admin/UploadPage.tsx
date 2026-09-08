@@ -1,54 +1,47 @@
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
+import { useState, useCallback, useMemo, useRef } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AdminLayout } from '@/layouts/AdminLayout'
-import { appsService } from '@/services/apps'
+import { appsService, type UploadResult } from '@/services/apps'
 import { settingsService } from '@/services/settings'
+import { queryKeys } from '@/services/queryKeys'
 import { UploadCloud, FilePlus, X, CheckCircle, ArrowLeft } from 'lucide-react'
 import { useResponsive } from '@/hooks/useResponsive'
 import { useToast } from '@/hooks/useToast'
 import { getErrorMessage } from '@/utils/helpers'
 import { formatFileSize, parsePermissions } from '@/utils/format'
 import { PRESET_CATEGORIES } from '@/utils/constants'
-import type { AppInfo, AppVersion } from '@/types/app'
-
-interface ParseResult {
-  app: AppInfo
-  version: AppVersion
-}
 
 export default function UploadPage() {
   const [file, setFile] = useState<File | null>(null)
   const [category, setCategory] = useState('')
   const [changeLog, setChangeLog] = useState('')
-  const [uploading, setUploading] = useState(false)
   const [progress, setProgress] = useState(0)
   const [dragOver, setDragOver] = useState(false)
-  const [result, setResult] = useState<ParseResult | null>(null)
-  const [existingCategories, setExistingCategories] = useState<string[]>([])
-  const [maxUploadSize, setMaxUploadSize] = useState<number | null>(null)
+  const [result, setResult] = useState<UploadResult | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { isMobile } = useResponsive()
   const toast = useToast()
   const navigate = useNavigate()
   const location = useLocation()
+  const queryClient = useQueryClient()
   const uploadContext = location.state as { expectedPackage?: string; appName?: string } | null
 
-  useEffect(() => {
-    appsService
-      .getCategories()
-      .then((res) => setExistingCategories(res.data.data || []))
-      .catch(() => {})
-    settingsService
-      .getPublic()
-      .then((res) => setMaxUploadSize(res.data.data?.upload_max_size || null))
-      .catch(() => {})
-  }, [])
+  const categoriesQuery = useQuery({
+    queryKey: queryKeys.apps.categories,
+    queryFn: appsService.getCategories,
+  })
+  const settingsQuery = useQuery({
+    queryKey: queryKeys.settings.public,
+    queryFn: settingsService.getPublic,
+  })
+  const maxUploadSize = settingsQuery.data?.upload_max_size ?? null
 
   // 预置分类 + 库中已有分类去重合并
   const categoryOptions = useMemo(() => {
-    const merged = [...PRESET_CATEGORIES, ...existingCategories]
+    const merged = [...PRESET_CATEGORIES, ...(categoriesQuery.data ?? [])]
     return Array.from(new Set(merged.filter(Boolean)))
-  }, [existingCategories])
+  }, [categoriesQuery.data])
 
   const handleFile = useCallback((f: File) => {
     if (!f.name.endsWith('.apk')) {
@@ -71,26 +64,30 @@ export default function UploadPage() {
     }
   }, [handleFile])
 
-  const handleUpload = async () => {
-    if (!file) return
-    setUploading(true)
-    setProgress(0)
-    try {
+  const uploadMutation = useMutation({
+    mutationFn: (selected: File) => {
       const formData = new FormData()
-      formData.append('file', file)
+      formData.append('file', selected)
       if (category) formData.append('category', category)
       if (changeLog) formData.append('change_log', changeLog)
-
-      const res = await appsService.upload(formData, setProgress)
-      setResult(res.data.data)
+      return appsService.upload(formData, setProgress)
+    },
+    onSuccess: (data) => {
+      // 上传后应用列表与分类都变了，让相关查询重新拉取
+      queryClient.invalidateQueries({ queryKey: queryKeys.apps.all })
+      setResult(data)
       setFile(null)
       setChangeLog('')
       toast('上传成功', 'success')
-    } catch (err) {
-      toast(getErrorMessage(err, '上传失败'), 'error')
-    } finally {
-      setUploading(false)
-    }
+    },
+    onError: (err) => toast(getErrorMessage(err, '上传失败'), 'error'),
+  })
+  const uploading = uploadMutation.isPending
+
+  const handleUpload = () => {
+    if (!file) return
+    setProgress(0)
+    uploadMutation.mutate(file)
   }
 
   return (

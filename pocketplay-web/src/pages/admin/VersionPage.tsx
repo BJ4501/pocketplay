@@ -1,65 +1,61 @@
-import { useState, useEffect } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AdminLayout } from '@/layouts/AdminLayout'
 import { Spinner } from '@/components/Spinner'
 import { appsService } from '@/services/apps'
+import { queryKeys } from '@/services/queryKeys'
 import { useToast } from '@/hooks/useToast'
 import { useConfirm } from '@/hooks/useConfirm'
 import { getErrorMessage } from '@/utils/helpers'
 import { formatFileSize, formatDate } from '@/utils/format'
-import type { AppInfo, AppVersion } from '@/types/app'
+import type { AppVersion } from '@/types/app'
 import { ArrowLeft, CheckCircle, Star, Trash2 } from 'lucide-react'
 
 export default function VersionPage() {
   const { id } = useParams<{ id: string }>()
-  const [app, setApp] = useState<AppInfo | null>(null)
-  const [loading, setLoading] = useState(true)
+  const appId = id ? parseInt(id) : 0
   const navigate = useNavigate()
   const toast = useToast()
   const confirm = useConfirm()
+  const queryClient = useQueryClient()
 
-  useEffect(() => {
-    if (id) loadApp(parseInt(id))
-  }, [id])
+  const appQuery = useQuery({
+    queryKey: queryKeys.apps.detail(appId),
+    queryFn: () => appsService.getById(appId),
+    enabled: appId > 0,
+  })
+  const app = appQuery.data ?? null
+  const loading = appQuery.isPending
 
-  const loadApp = async (appId: number) => {
-    try {
-      const res = await appsService.getById(appId)
-      setApp(res.data.data)
-    } catch (err) {
-      console.error('Failed to load app:', err)
-    } finally {
-      setLoading(false)
-    }
-  }
+  const invalidateApp = () =>
+    queryClient.invalidateQueries({ queryKey: queryKeys.apps.all })
 
-  const handleSetDefault = async (versionId: number) => {
-    if (!id) return
-    try {
-      await appsService.setDefaultVersion(parseInt(id), versionId)
-      loadApp(parseInt(id))
+  const setDefaultMutation = useMutation({
+    mutationFn: (versionId: number) => appsService.setDefaultVersion(appId, versionId),
+    onSuccess: () => {
+      invalidateApp()
       toast('已设为默认版本', 'success')
-    } catch (err) {
-      toast(getErrorMessage(err), 'error')
-    }
-  }
+    },
+    onError: (err) => toast(getErrorMessage(err), 'error'),
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: (versionId: number) => appsService.deleteVersion(appId, versionId),
+    onSuccess: () => {
+      invalidateApp()
+      toast('已删除版本', 'success')
+    },
+    onError: (err) => toast(getErrorMessage(err, '删除失败'), 'error'),
+  })
 
   const handleDelete = async (version: AppVersion) => {
-    if (!id) return
     const ok = await confirm({
       title: `删除版本 v${version.version_name}？`,
       description: '该版本的 APK 文件会一并删除，此操作不可撤销。',
       confirmText: '删除',
       danger: true,
     })
-    if (!ok) return
-    try {
-      await appsService.deleteVersion(parseInt(id), version.id)
-      loadApp(parseInt(id))
-      toast('已删除版本', 'success')
-    } catch (err) {
-      toast(getErrorMessage(err, '删除失败'), 'error')
-    }
+    if (ok) deleteMutation.mutate(version.id)
   }
 
   return (
@@ -104,7 +100,7 @@ export default function VersionPage() {
                 <div className="flex items-center gap-1">
                   {version.id !== app?.default_version_id && (
                     <button
-                      onClick={() => handleSetDefault(version.id)}
+                      onClick={() => setDefaultMutation.mutate(version.id)}
                       className="p-2 text-text-secondary hover:text-primary hover:bg-surface rounded-lg transition-colors"
                       title="设为默认版本"
                     >

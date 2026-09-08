@@ -1,9 +1,11 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AdminLayout } from '@/layouts/AdminLayout'
 import { Spinner } from '@/components/Spinner'
 import { useAuth } from '@/contexts/AuthContext'
 import { useResponsive } from '@/hooks/useResponsive'
 import { usersService } from '@/services/users'
+import { queryKeys } from '@/services/queryKeys'
 import { useToast } from '@/hooks/useToast'
 import { useConfirm } from '@/hooks/useConfirm'
 import { getErrorMessage } from '@/utils/helpers'
@@ -12,49 +14,64 @@ import { UserPlus, Trash2, Shield } from 'lucide-react'
 import type { User as UserType } from '@/types/app'
 
 export default function UserPage() {
-  const [users, setUsers] = useState<UserType[]>([])
-  const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
   const [newUsername, setNewUsername] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [newRole, setNewRole] = useState('user')
-  const [creating, setCreating] = useState(false)
   const { user: currentUser } = useAuth()
   const { isMobile } = useResponsive()
   const toast = useToast()
   const confirm = useConfirm()
+  const queryClient = useQueryClient()
 
-  useEffect(() => {
-    loadUsers()
-  }, [])
+  const usersQuery = useQuery({
+    queryKey: queryKeys.users.all,
+    queryFn: usersService.list,
+  })
+  const users = usersQuery.data ?? []
+  const loading = usersQuery.isPending
 
-  const loadUsers = async () => {
-    try {
-      const res = await usersService.list()
-      setUsers(res.data.data || [])
-    } catch (err) {
-      console.error('Failed to load users:', err)
-    } finally {
-      setLoading(false)
-    }
-  }
+  const invalidateUsers = () =>
+    queryClient.invalidateQueries({ queryKey: queryKeys.users.all })
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!newUsername.trim() || !newPassword.trim()) return
-    setCreating(true)
-    try {
-      await usersService.create({ username: newUsername, password: newPassword, role: newRole })
+  const createMutation = useMutation({
+    mutationFn: () =>
+      usersService.create({ username: newUsername, password: newPassword, role: newRole }),
+    onSuccess: () => {
       setNewUsername('')
       setNewPassword('')
       setShowForm(false)
-      loadUsers()
+      invalidateUsers()
       toast('已创建用户', 'success')
-    } catch (err) {
-      toast(getErrorMessage(err, '创建失败'), 'error')
-    } finally {
-      setCreating(false)
-    }
+    },
+    onError: (err) => toast(getErrorMessage(err, '创建失败'), 'error'),
+  })
+
+  const roleMutation = useMutation({
+    mutationFn: ({ id, role }: { id: number; role: string }) =>
+      usersService.updateRole(id, role),
+    onSuccess: (_data, variables) => {
+      invalidateUsers()
+      toast(`已改为${variables.role === 'admin' ? '管理员' : '普通用户'}`, 'success')
+    },
+    onError: (err) => toast(getErrorMessage(err, '修改角色失败'), 'error'),
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => usersService.delete(id),
+    onSuccess: () => {
+      invalidateUsers()
+      toast('已删除用户', 'success')
+    },
+    onError: (err) => toast(getErrorMessage(err, '删除失败'), 'error'),
+  })
+
+  const creating = createMutation.isPending
+
+  const handleCreate = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newUsername.trim() || !newPassword.trim()) return
+    createMutation.mutate()
   }
 
   const handleChangeRole = async (user: UserType) => {
@@ -65,14 +82,7 @@ export default function UserPage() {
       description: `角色将变更为${label}。`,
       confirmText: '修改',
     })
-    if (!ok) return
-    try {
-      await usersService.updateRole(user.id, nextRole)
-      setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, role: nextRole } : u)))
-      toast(`已改为${label}`, 'success')
-    } catch (err) {
-      toast(getErrorMessage(err, '修改角色失败'), 'error')
-    }
+    if (ok) roleMutation.mutate({ id: user.id, role: nextRole })
   }
 
   const handleDelete = async (user: UserType) => {
@@ -82,14 +92,7 @@ export default function UserPage() {
       confirmText: '删除',
       danger: true,
     })
-    if (!ok) return
-    try {
-      await usersService.delete(user.id)
-      setUsers((prev) => prev.filter((u) => u.id !== user.id))
-      toast('已删除用户', 'success')
-    } catch (err) {
-      toast(getErrorMessage(err, '删除失败'), 'error')
-    }
+    if (ok) deleteMutation.mutate(user.id)
   }
 
   const isSelf = (u: UserType) => u.id === currentUser?.user_id

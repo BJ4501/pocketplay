@@ -1,4 +1,4 @@
-import api from './api'
+import { http } from './api'
 import type { AppInfo, AppSummary, AppVersion, PaginatedResponse } from '@/types/app'
 
 // 给 <img>/下载等原生请求的 URL 附加 token（这些请求无法设置 Authorization 头）。
@@ -11,50 +11,58 @@ function withToken(url: string): string {
   return token ? `${url}?token=${encodeURIComponent(token)}` : url
 }
 
+export interface AppListParams {
+  search?: string
+  category?: string
+  page?: number
+  page_size?: number
+}
+
+export interface UploadResult {
+  app: AppInfo
+  version: AppVersion
+}
+
 export const appsService = {
-  list(params?: { search?: string; category?: string; page?: number; page_size?: number }) {
-    return api.get<{ code: number; data: PaginatedResponse<AppSummary> }>('/apps', { params })
+  list(params?: AppListParams) {
+    return http.get<PaginatedResponse<AppSummary>>('/apps', { params })
   },
 
   getById(id: number) {
-    return api.get<{ code: number; data: AppInfo }>(`/apps/${id}`)
+    return http.get<AppInfo>(`/apps/${id}`)
   },
 
   getCategories() {
-    return api.get<{ code: number; data: string[] }>('/apps/categories')
+    return http.get<string[]>('/apps/categories')
   },
 
   upload(formData: FormData, onProgress?: (percent: number) => void) {
-    return api.post<{ code: number; data: { app: AppInfo; version: AppVersion } }>(
-      '/apps/upload',
-      formData,
-      {
-        headers: { 'Content-Type': 'multipart/form-data' },
-        // 大文件上传可能远超默认 30s，取消整体超时（进度回调仍可反馈）
-        timeout: 0,
-        onUploadProgress: (e) => {
-          if (onProgress && e.total) {
-            onProgress(Math.round((e.loaded / e.total) * 100))
-          }
-        },
-      }
-    )
+    return http.post<UploadResult>('/apps/upload', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      // 大文件上传可能远超默认 30s，取消整体超时（进度回调仍可反馈）
+      timeout: 0,
+      onUploadProgress: (e) => {
+        if (onProgress && e.total) {
+          onProgress(Math.round((e.loaded / e.total) * 100))
+        }
+      },
+    })
   },
 
   update(id: number, data: { name?: string; description?: string; category?: string }) {
-    return api.put(`/apps/${id}`, data)
+    return http.put<AppInfo>(`/apps/${id}`, data)
   },
 
   delete(id: number) {
-    return api.delete(`/apps/${id}`)
+    return http.delete<void>(`/apps/${id}`)
   },
 
   setDefaultVersion(appId: number, versionId: number) {
-    return api.put(`/apps/${appId}/default-version/${versionId}`)
+    return http.put<void>(`/apps/${appId}/default-version/${versionId}`)
   },
 
   deleteVersion(appId: number, versionId: number) {
-    return api.delete(`/apps/${appId}/versions/${versionId}`)
+    return http.delete<void>(`/apps/${appId}/versions/${versionId}`)
   },
 
   getDownloadUrl(versionId: number) {

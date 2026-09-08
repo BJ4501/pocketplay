@@ -1,11 +1,13 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AdminLayout } from "@/layouts/AdminLayout";
 import { useResponsive } from "@/hooks/useResponsive";
 import { Pagination } from "@/components/Pagination";
 import { Spinner } from "@/components/Spinner";
 import { AppIcon } from "@/components/AppIcon";
 import { appsService } from "@/services/apps";
+import { queryKeys } from "@/services/queryKeys";
 import { useToast } from "@/hooks/useToast";
 import { useConfirm } from "@/hooks/useConfirm";
 import { getErrorMessage } from "@/utils/helpers";
@@ -15,32 +17,30 @@ import { Plus, Pencil, Layers, Trash2 } from "lucide-react";
 const PAGE_SIZE = 20;
 
 export default function AppListPage() {
-  const [apps, setApps] = useState<AppSummary[]>([]);
-  const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(0);
   const { isMobile } = useResponsive();
   const toast = useToast();
   const confirm = useConfirm();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
-  useEffect(() => {
-    loadApps();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page]);
+  const listParams = { page, page_size: PAGE_SIZE };
+  const appsQuery = useQuery({
+    queryKey: queryKeys.apps.list(listParams),
+    queryFn: () => appsService.list(listParams),
+  });
+  const apps = appsQuery.data?.apps ?? [];
+  const total = appsQuery.data?.total ?? 0;
+  const loading = appsQuery.isPending;
 
-  const loadApps = async () => {
-    setLoading(true);
-    try {
-      const res = await appsService.list({ page, page_size: PAGE_SIZE });
-      setApps(res.data.data?.apps || []);
-      setTotal(res.data.data?.total || 0);
-    } catch (err) {
-      console.error("Failed to load apps:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => appsService.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.apps.all });
+      toast("已删除应用", "success");
+    },
+    onError: (err) => toast(getErrorMessage(err, "删除失败"), "error"),
+  });
 
   const handleDelete = async (app: AppSummary) => {
     const ok = await confirm({
@@ -50,14 +50,7 @@ export default function AppListPage() {
       danger: true,
     });
     if (!ok) return;
-    try {
-      await appsService.delete(app.id);
-      setApps((prev) => prev.filter((a) => a.id !== app.id));
-      setTotal((t) => Math.max(0, t - 1));
-      toast("已删除应用", "success");
-    } catch (err) {
-      toast(getErrorMessage(err, "删除失败"), "error");
-    }
+    deleteMutation.mutate(app.id);
   };
 
   if (isMobile) {

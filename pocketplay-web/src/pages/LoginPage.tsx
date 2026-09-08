@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate, useLocation, Navigate } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { MainLayout } from '@/layouts/MainLayout'
+import { getErrorMessage } from '@/utils/helpers'
 import { User, Lock, AlertCircle } from 'lucide-react'
 import { useAtomValue } from 'jotai'
 import { siteNameAtom } from '@/atoms/settings'
@@ -34,8 +35,8 @@ export default function LoginPage() {
       await login({ username, password })
       const from = (location.state as any)?.from?.pathname || '/'
       navigate(from, { replace: true })
-    } catch (err: any) {
-      setError(err.message || '登录失败')
+    } catch (err) {
+      setError(getErrorMessage(err, '登录失败'))
     } finally {
       setSubmitting(false)
     }

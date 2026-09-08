@@ -1,4 +1,4 @@
-import axios from 'axios'
+import axios, { type AxiosRequestConfig } from 'axios'
 import type { ApiResponse } from '@/types/api'
 
 const api = axios.create({
@@ -38,5 +38,26 @@ api.interceptors.response.use(
     return Promise.reject(new Error(message))
   }
 )
+
+/**
+ * http 在 axios 之上再包一层：直接解包统一响应里的 data 字段，
+ * 让每个 service 都能返回类型化的 Promise<T>，调用处不用再写 res.data.data。
+ * 失败时（业务 code != 0 或网络/HTTP 错误）由拦截器抛出带中文消息的 Error。
+ */
+async function request<T>(config: AxiosRequestConfig): Promise<T> {
+  const res = await api.request<ApiResponse<T>>(config)
+  return res.data.data as T
+}
+
+export const http = {
+  get: <T>(url: string, config?: AxiosRequestConfig) =>
+    request<T>({ ...config, method: 'GET', url }),
+  post: <T>(url: string, data?: unknown, config?: AxiosRequestConfig) =>
+    request<T>({ ...config, method: 'POST', url, data }),
+  put: <T>(url: string, data?: unknown, config?: AxiosRequestConfig) =>
+    request<T>({ ...config, method: 'PUT', url, data }),
+  delete: <T>(url: string, config?: AxiosRequestConfig) =>
+    request<T>({ ...config, method: 'DELETE', url }),
+}
 
 export default api

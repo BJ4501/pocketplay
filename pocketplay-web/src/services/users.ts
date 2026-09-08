@@ -1,20 +1,26 @@
-import api from './api'
+import { http } from './api'
 import type { User } from '@/types/app'
+
+export interface CreateUserPayload {
+  username: string
+  password: string
+  role: string
+}
 
 export const usersService = {
   list() {
-    return api.get<{ code: number; data: User[] }>('/users')
+    return http.get<User[]>('/users')
   },
 
-  create(data: { username: string; password: string; role: string }) {
-    return api.post('/users', data)
+  create(data: CreateUserPayload) {
+    return http.post<User>('/users', data)
   },
 
   updateRole(id: number, role: string) {
-    return api.put(`/users/${id}/role`, { role })
+    return http.put<User>(`/users/${id}/role`, { role })
   },
 
   delete(id: number) {
-    return api.delete(`/users/${id}`)
+    return http.delete<void>(`/users/${id}`)
   },
 }

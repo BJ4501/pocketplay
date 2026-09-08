@@ -43,9 +43,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false
     authService
       .getMe()
-      .then((res) => {
+      .then((data) => {
         if (cancelled) return
-        const data = res.data.data
         const fresh: AuthUser = {
           user_id: data.user_id,
           username: data.username,
@@ -77,8 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const login = useCallback(async (data: LoginRequest) => {
-    const res = await authService.login(data)
-    const { token, user_id, username, role } = res.data.data
+    const { token, user_id, username, role } = await authService.login(data)
     const userData: AuthUser = { user_id, username, role }
     localStorage.setItem('token', token)
     localStorage.setItem('user', JSON.stringify(userData))

@@ -1,19 +1,23 @@
-import api from './api'
+import { http } from './api'
 import type { LoginRequest, LoginResponse } from '@/types/app'
+
+export interface CurrentUser {
+  user_id: number
+  username: string
+  role: string
+}
 
 export const authService = {
   login(data: LoginRequest) {
-    return api.post<{ code: number; data: LoginResponse }>('/auth/login', data)
+    return http.post<LoginResponse>('/auth/login', data)
   },
 
   getMe() {
-    return api.get<{ code: number; data: { user_id: number; username: string; role: string } }>(
-      '/auth/me'
-    )
+    return http.get<CurrentUser>('/auth/me')
   },
 
   changePassword(oldPassword: string, newPassword: string) {
-    return api.put('/auth/password', {
+    return http.put<void>('/auth/password', {
       old_password: oldPassword,
       new_password: newPassword,
     })

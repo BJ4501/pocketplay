@@ -1,56 +1,54 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AdminLayout } from '@/layouts/AdminLayout'
 import { appsService } from '@/services/apps'
+import { queryKeys } from '@/services/queryKeys'
 import { useToast } from '@/hooks/useToast'
 import { getErrorMessage } from '@/utils/helpers'
 import { ArrowLeft } from 'lucide-react'
-import type { AppInfo } from '@/types/app'
 
 export default function EditPage() {
   const { id } = useParams<{ id: string }>()
-  const [app, setApp] = useState<AppInfo | null>(null)
+  const appId = id ? parseInt(id) : 0
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [category, setCategory] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [loadError, setLoadError] = useState('')
   const navigate = useNavigate()
   const toast = useToast()
+  const queryClient = useQueryClient()
 
+  const appQuery = useQuery({
+    queryKey: queryKeys.apps.detail(appId),
+    queryFn: () => appsService.getById(appId),
+    enabled: appId > 0,
+  })
+  const app = appQuery.data ?? null
+  const loadError = appQuery.error ? getErrorMessage(appQuery.error, '加载应用失败') : ''
+
+  // 表单只在数据首次到达时初始化，避免覆盖用户正在编辑的内容
   useEffect(() => {
-    if (id) loadApp(parseInt(id))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id])
+    if (!app) return
+    setName(app.name)
+    setDescription(app.description || '')
+    setCategory(app.category || '')
+  }, [app])
 
-  const loadApp = async (appId: number) => {
-    setLoadError('')
-    try {
-      const res = await appsService.getById(appId)
-      const data = res.data.data
-      setApp(data)
-      setName(data.name)
-      setDescription(data.description || '')
-      setCategory(data.category || '')
-    } catch (err) {
-      setLoadError(err instanceof Error ? err.message : '加载应用失败')
-    }
-  }
-
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!id) return
-    setSaving(true)
-    try {
-      await appsService.update(parseInt(id), { name, description, category })
+  const updateMutation = useMutation({
+    mutationFn: () => appsService.update(appId, { name, description, category }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.apps.all })
       toast('已保存修改', 'success')
       navigate('/admin')
-    } catch (err) {
-      toast(getErrorMessage(err, '保存失败'), 'error')
-    } finally {
-      setSaving(false)
-    }
+    },
+    onError: (err) => toast(getErrorMessage(err, '保存失败'), 'error'),
+  })
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (appId > 0) updateMutation.mutate()
   }
+  const saving = updateMutation.isPending
 
   return (
     <AdminLayout>
@@ -68,7 +66,7 @@ export default function EditPage() {
         <div className="max-w-lg mb-4 p-3 bg-danger/5 border border-danger/20 rounded-lg text-sm text-danger flex items-center justify-between gap-3">
           <span>加载失败：{loadError}</span>
           <button
-            onClick={() => id && loadApp(parseInt(id))}
+            onClick={() => appQuery.refetch()}
             className="shrink-0 px-3 h-8 border border-border rounded-lg hover:bg-surface"
           >
             重试

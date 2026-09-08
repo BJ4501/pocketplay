@@ -1,44 +1,33 @@
-import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import { appsService } from '@/services/apps'
+import { queryKeys } from '@/services/queryKeys'
+import { getErrorMessage } from '@/utils/helpers'
 import { MainLayout } from '@/layouts/MainLayout'
 import { useResponsive } from '@/hooks/useResponsive'
 import { triggerDownload } from '@/utils/download'
 import { Spinner } from '@/components/Spinner'
 import { formatFileSize, formatDate, parsePermissions } from '@/utils/format'
-import type { AppInfo } from '@/types/app'
 import { ArrowLeft, Download, CheckCircle } from 'lucide-react'
 
 export default function AppDetailPage() {
   const { id } = useParams<{ id: string }>()
-  const [app, setApp] = useState<AppInfo | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const appId = id ? parseInt(id) : 0
   const { isMobile } = useResponsive()
 
-  useEffect(() => {
-    if (id) loadApp(parseInt(id))
-  }, [id])
-
-  const loadApp = async (appId: number) => {
-    setLoading(true)
-    setError(null)
-    try {
-      const res = await appsService.getById(appId)
-      setApp(res.data.data)
-    } catch (err) {
-      setApp(null)
-      setError(err instanceof Error ? err.message : '网络错误')
-    } finally {
-      setLoading(false)
-    }
-  }
+  const appQuery = useQuery({
+    queryKey: queryKeys.apps.detail(appId),
+    queryFn: () => appsService.getById(appId),
+    enabled: appId > 0,
+  })
+  const app = appQuery.data ?? null
+  const error = appQuery.error ? getErrorMessage(appQuery.error, '网络错误') : null
 
   const handleDownload = (versionId: number) => {
     triggerDownload(appsService.getDownloadUrl(versionId))
   }
 
-  if (loading) {
+  if (appQuery.isPending) {
     return (
       <MainLayout>
         <div className="flex items-center justify-center min-h-[60vh]">
@@ -55,9 +44,9 @@ export default function AppDetailPage() {
           <h2 className="text-xl font-bold mb-2">{error ? '加载失败' : '应用不存在'}</h2>
           {error && <p className="text-sm text-danger mb-3">{error}</p>}
           <div className="flex items-center justify-center gap-3">
-            {error && id && (
+            {error && (
               <button
-                onClick={() => loadApp(parseInt(id))}
+                onClick={() => appQuery.refetch()}
                 className="px-4 h-9 text-sm border border-border rounded-lg hover:bg-surface transition-colors"
               >
                 重试
