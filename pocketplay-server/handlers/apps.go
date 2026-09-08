@@ -31,6 +31,12 @@ func NewAppsHandler(cfg *config.Config) *AppsHandler {
 	return &AppsHandler{cfg: cfg}
 }
 
+// 分页边界：page_size 上限防止一次性拉出全部数据（含各版本长文本）拖垮服务。
+const (
+	defaultPageSize = 20
+	maxPageSize     = 100
+)
+
 // =============================================================================
 // 应用浏览 Handler
 // =============================================================================
@@ -41,6 +47,17 @@ func (h *AppsHandler) ListApps(c *gin.Context) {
 	category := c.Query("category")
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
+
+	// 校验分页参数，避免 page=0 产生负 offset、page_size 过大一次性拉出全部数据
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 {
+		pageSize = defaultPageSize
+	}
+	if pageSize > maxPageSize {
+		pageSize = maxPageSize
+	}
 
 	var apps []models.App
 	query := database.DB.Model(&models.App{}).
