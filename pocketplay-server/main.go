@@ -50,6 +50,12 @@ func main() {
 	// 创建默认管理员账号
 	handlers.SeedAdmin(cfg)
 
+	// 未显式指定 GIN_MODE 时默认使用 release 模式，避免生产容器一直跑 debug
+	// （打印路由表与调试警告）。需要调试时设置 GIN_MODE=debug 即可。
+	if os.Getenv("GIN_MODE") == "" {
+		gin.SetMode(gin.ReleaseMode)
+	}
+
 	// 初始化 Gin：使用自定义访问日志（剥离 query）+ Recovery，而非 gin.Default()
 	r := gin.New()
 	r.Use(gin.LoggerWithFormatter(accessLogFormatter), gin.Recovery())
