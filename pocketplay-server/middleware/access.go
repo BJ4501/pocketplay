@@ -56,12 +56,7 @@ func AccessModeMiddleware(cfg *config.Config) gin.HandlerFunc {
 		accessMode := database.GetSetting(utils.SettingAccessMode, utils.DefaultAccessMode)
 
 		if accessMode == utils.AccessModePublic {
-			// 公开模式：GET 请求无需认证
-			if c.Request.Method == "GET" {
-				c.Next()
-				return
-			}
-			// 写操作需要认证，交给后续 AuthRequired 中间件处理
+			// 公开模式：本中间件一律放行；写操作的鉴权由路由组上的 AuthRequired 负责。
 			c.Next()
 			return
 		}
