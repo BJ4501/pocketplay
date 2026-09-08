@@ -3,13 +3,15 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { MainLayout } from '@/layouts/MainLayout'
 import { User, Lock, AlertCircle } from 'lucide-react'
-import { SITE_NAME } from '@/utils/constants'
+import { useAtomValue } from 'jotai'
+import { siteNameAtom } from '@/atoms/settings'
 
 export default function LoginPage() {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const SITE_NAME = useAtomValue(siteNameAtom)
   const { login, user } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()

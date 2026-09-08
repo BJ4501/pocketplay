@@ -1,16 +1,17 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { useResponsive } from '@/hooks/useResponsive'
-import { useAtom } from 'jotai'
+import { useAtom, useAtomValue } from 'jotai'
 import { searchQueryAtom } from '@/atoms/apps'
+import { siteNameAtom } from '@/atoms/settings'
 import { mobileMenuOpenAtom, themeAtom } from '@/atoms/ui'
 import { Search, Menu, Settings, LogOut, Sun, Moon } from 'lucide-react'
 import { useState, useRef, useEffect } from 'react'
-import { SITE_NAME } from '@/utils/constants'
 
 export function AppHeader() {
   const { user, isAdmin, logout } = useAuth()
   const { isMobile } = useResponsive()
+  const SITE_NAME = useAtomValue(siteNameAtom)
   const [searchInput, setSearchInput] = useAtom(searchQueryAtom)
   const [, setMobileMenuOpen] = useAtom(mobileMenuOpenAtom)
   const [theme, toggleTheme] = useAtom(themeAtom)

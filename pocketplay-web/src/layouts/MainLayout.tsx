@@ -7,9 +7,8 @@ import { MobileSidebar } from '@/components/MobileSidebar'
 import { ArrowLeft } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAtomValue } from 'jotai'
-import { accessModeAtom } from '@/atoms/settings'
+import { accessModeAtom, siteNameAtom } from '@/atoms/settings'
 import type { ReactNode } from 'react'
-import { SITE_NAME } from '@/utils/constants'
 
 interface MainLayoutProps {
   children: ReactNode
@@ -23,6 +22,7 @@ export function MainLayout({ children, mobileHeader }: MainLayoutProps) {
   const { isMobile } = useResponsive()
   const navigate = useNavigate()
   const accessMode = useAtomValue(accessModeAtom)
+  const SITE_NAME = useAtomValue(siteNameAtom)
 
   const handleLogout = () => {
     logout()

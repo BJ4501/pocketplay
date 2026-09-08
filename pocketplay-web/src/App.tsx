@@ -3,20 +3,22 @@ import { AuthProvider } from '@/contexts/AuthContext'
 import { Provider as JotaiProvider, useSetAtom } from 'jotai'
 import AppRoutes from '@/routes'
 import { settingsService } from '@/services/settings'
-import { accessModeAtom } from '@/atoms/settings'
+import { accessModeAtom, siteNameAtom } from '@/atoms/settings'
 
-// 启动时加载一次公开设置（访问模式等），供全局使用
+// 启动时加载一次公开设置（访问模式、站点名称等），供全局使用
 function SettingsLoader() {
   const setAccessMode = useSetAtom(accessModeAtom)
+  const setSiteName = useSetAtom(siteNameAtom)
   useEffect(() => {
     settingsService
       .getPublic()
       .then((res) => {
-        const mode = res.data.data?.access_mode
-        if (mode) setAccessMode(mode)
+        const data = res.data.data
+        if (data?.access_mode) setAccessMode(data.access_mode)
+        if (data?.site_name) setSiteName(data.site_name)
       })
       .catch(() => {})
-  }, [setAccessMode])
+  }, [setAccessMode, setSiteName])
   return null
 }
 

@@ -1,10 +1,12 @@
 import { useState } from 'react'
+import { useAtomValue } from 'jotai'
 import { useInstallPwa } from '@/hooks/useInstallPwa'
 import { Download, X } from 'lucide-react'
-import { SITE_NAME } from '@/utils/constants'
+import { siteNameAtom } from '@/atoms/settings'
 
 export function InstallPrompt() {
   const { isInstallable, install } = useInstallPwa()
+  const SITE_NAME = useAtomValue(siteNameAtom)
   const [dismissed, setDismissed] = useState(false)
 
   if (!isInstallable || dismissed) return null
