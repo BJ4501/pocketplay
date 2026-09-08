@@ -12,13 +12,16 @@ export default function EditPage() {
   const [description, setDescription] = useState('')
   const [category, setCategory] = useState('')
   const [saving, setSaving] = useState(false)
+  const [loadError, setLoadError] = useState('')
   const navigate = useNavigate()
 
   useEffect(() => {
     if (id) loadApp(parseInt(id))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
 
   const loadApp = async (appId: number) => {
+    setLoadError('')
     try {
       const res = await appsService.getById(appId)
       const data = res.data.data
@@ -27,8 +30,7 @@ export default function EditPage() {
       setDescription(data.description || '')
       setCategory(data.category || '')
     } catch (err) {
-      console.error('Failed to load app:', err)
-      navigate('/admin')
+      setLoadError(err instanceof Error ? err.message : '加载应用失败')
     }
   }
 
@@ -57,6 +59,18 @@ export default function EditPage() {
       </button>
 
       <h2 className="text-xl font-bold mb-6">编辑应用</h2>
+
+      {loadError && (
+        <div className="max-w-lg mb-4 p-3 bg-danger/5 border border-danger/20 rounded-lg text-sm text-danger flex items-center justify-between gap-3">
+          <span>加载失败：{loadError}</span>
+          <button
+            onClick={() => id && loadApp(parseInt(id))}
+            className="shrink-0 px-3 h-8 border border-border rounded-lg hover:bg-surface"
+          >
+            重试
+          </button>
+        </div>
+      )}
 
       <form onSubmit={handleSave} className="max-w-lg space-y-4">
         <div>
