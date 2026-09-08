@@ -477,7 +477,15 @@ func (h *AppsHandler) UpdateApp(c *gin.Context) {
 	}
 
 	if len(updates) > 0 {
-		database.DB.Model(&app).Updates(updates)
+		if err := database.DB.Model(&app).Updates(updates).Error; err != nil {
+			utils.InternalError(c, "更新应用失败")
+			return
+		}
+		// 重新查询，返回更新后的最新数据而非更新前快照
+		if err := database.DB.First(&app, id).Error; err != nil {
+			utils.InternalError(c, "读取更新结果失败")
+			return
+		}
 	}
 
 	utils.Success(c, app)
@@ -558,7 +566,10 @@ func (h *AppsHandler) SetDefaultVersion(c *gin.Context) {
 		return
 	}
 
-	database.DB.Model(&models.App{}).Where("id = ?", appID).Update("DefaultVerID", versionID)
+	if err := database.DB.Model(&models.App{}).Where("id = ?", appID).Update("DefaultVerID", versionID).Error; err != nil {
+		utils.InternalError(c, "设置默认版本失败")
+		return
+	}
 	utils.Success(c, nil)
 }
 
