@@ -1,8 +1,6 @@
 package middleware
 
 import (
-	"strings"
-
 	"pocketplay-server/config"
 	"pocketplay-server/utils"
 
@@ -17,19 +15,13 @@ func AuthRequired(cfg *config.Config) gin.HandlerFunc {
 			return
 		}
 
-		auth := c.GetHeader("Authorization")
-		if auth == "" {
+		token := utils.ExtractBearerToken(c)
+		if token == "" {
 			utils.Unauthorized(c, "请先登录")
 			c.Abort()
 			return
 		}
-		parts := strings.SplitN(auth, " ", 2)
-		if len(parts) != 2 || parts[0] != "Bearer" {
-			utils.Unauthorized(c, "无效的认证格式")
-			c.Abort()
-			return
-		}
-		claims, err := utils.ParseToken(parts[1], cfg.JWTSecret)
+		claims, err := utils.ParseToken(token, cfg.JWTSecret)
 		if err != nil {
 			utils.Unauthorized(c, "登录已过期，请重新登录")
 			c.Abort()

@@ -64,12 +64,7 @@ func AccessModeMiddleware(cfg *config.Config) gin.HandlerFunc {
 		// login_required 模式：所有请求必须携带有效 JWT。
 		// 优先从 Authorization 头获取；对于 <img>、下载链接等无法设置请求头的 GET 资源，
 		// 允许通过 ?token= 查询参数携带令牌。
-		token := ""
-		if auth := c.GetHeader("Authorization"); auth != "" {
-			if parts := strings.SplitN(auth, " ", 2); len(parts) == 2 && parts[0] == "Bearer" {
-				token = parts[1]
-			}
-		}
+		token := utils.ExtractBearerToken(c)
 		if token == "" {
 			token = c.Query("token")
 		}
