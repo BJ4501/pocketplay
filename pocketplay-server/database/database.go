@@ -40,6 +40,11 @@ func Init(cfg *config.Config) {
 		log.Fatalf("Failed to connect to database: %v", err)
 	}
 
+	// 换库即丢弃旧缓存，避免残留值指向已不存在的数据库
+	settingsCacheMu.Lock()
+	settingsCache = make(map[string]string)
+	settingsCacheMu.Unlock()
+
 	// Auto-migrate models
 	if err := DB.AutoMigrate(
 		&models.User{},
@@ -52,6 +57,9 @@ func Init(cfg *config.Config) {
 
 	// Seed default settings if not present（首次启动用启动配置做种子）
 	seedDefaultSettings(cfg)
+
+	// 历史记录的文件路径迁移到"相对 UPLOAD_DIR + 按 ID 命名"的布局
+	migrateStorageLayout(cfg)
 
 	log.Println("Database migrated successfully")
 }

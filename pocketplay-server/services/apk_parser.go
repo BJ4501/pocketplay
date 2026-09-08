@@ -19,12 +19,9 @@ import (
 	"image/png"
 	"io"
 	"log"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
-
-	"pocketplay-server/utils"
 
 	"github.com/avast/apkparser" // 仅用于解析 resources.arsc 资源表
 )
@@ -1397,47 +1394,4 @@ func extractPermissions(data []byte) []string {
 		}
 	}
 	return perms
-}
-
-// =============================================================================
-// 图标持久化
-// =============================================================================
-
-// SaveIcon 将提取的图标 PNG 数据保存到磁盘。
-//
-// 文件路径格式：<uploadDir>/icons/<packageName>/<versionName>.png
-// 返回值为图标文件的完整绝对路径（供 ServeIcon/DB 存储使用）。
-func SaveIcon(uploadDir string, packageName string, versionName string, iconData []byte) (string, error) {
-	if len(iconData) == 0 {
-		return "", nil
-	}
-
-	iconDir := filepath.Join(uploadDir, utils.IconSubDir, packageName)
-	if err := os.MkdirAll(iconDir, 0755); err != nil {
-		return "", fmt.Errorf("failed to create icon directory: %w", err)
-	}
-
-	// 按实际图片格式决定扩展名（阶段 B/回退可能是 webp），
-	// 让下载/图标接口的 c.File 能返回正确的 Content-Type。
-	iconPath := filepath.Join(iconDir, versionName+detectImageExt(iconData))
-	if err := os.WriteFile(iconPath, iconData, 0644); err != nil {
-		return "", fmt.Errorf("failed to write icon: %w", err)
-	}
-
-	// 返回完整绝对路径，不再硬编码相对路径
-	return iconPath, nil
-}
-
-// detectImageExt 根据魔数判断图片格式并返回扩展名，无法识别时回退 .png。
-func detectImageExt(data []byte) string {
-	switch {
-	case len(data) >= 8 && bytes.HasPrefix(data, []byte{0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A}):
-		return ".png"
-	case len(data) >= 12 && bytes.Equal(data[0:4], []byte("RIFF")) && bytes.Equal(data[8:12], []byte("WEBP")):
-		return ".webp"
-	case len(data) >= 3 && bytes.HasPrefix(data, []byte{0xFF, 0xD8, 0xFF}):
-		return ".jpg"
-	default:
-		return ".png"
-	}
 }

@@ -26,6 +26,7 @@ const (
 	SettingSiteName      = "site_name"
 	SettingUploadMaxSize = "upload_max_size"
 	SettingJWTSecret     = "jwt_secret"
+	SettingStorageLayout = "storage_layout" // 存储布局版本，见 database/storage_migrate.go
 )
 
 // Setting 默认值常量

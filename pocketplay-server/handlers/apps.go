@@ -238,74 +238,23 @@ func (h *AppsHandler) UploadApk(c *gin.Context) {
 	unlock := lockPackageUpload(apkInfo.PackageName)
 	defer unlock()
 
-	// === 计算最终落盘路径并做越界校验 ===
-	// 版本唯一性约束是 app_id + version_code，而 versionName 在不同 versionCode
-	// 间可能重复（热修复、渠道包等）。文件名必须带上 versionCode，否则同名版本会互相覆盖，
-	// 导致数据库记录指向的文件与实际内容、file_hash/file_size 不一致。
-	versionFileBase := fmt.Sprintf("%s-%d", safeVersionName, apkInfo.VersionCode)
-	apkRoot := filepath.Join(h.cfg.UploadDir, utils.ApkSubDir)
-	apkDir := filepath.Join(apkRoot, apkInfo.PackageName)
-	finalPath := filepath.Join(apkDir, fmt.Sprintf("%s.apk", versionFileBase))
-	if _, perr := utils.EnsureInside(apkRoot, finalPath); perr != nil {
-		os.Remove(tempPath)
-		utils.BadRequest(c, "拒绝越界路径")
-		return
-	}
-
-	if err := os.MkdirAll(apkDir, 0755); err != nil {
-		os.Remove(tempPath)
-		utils.InternalError(c, "创建应用目录失败")
-		return
-	}
-	// 落盘前检查目标是否已存在，避免覆盖同 versionCode 的既有文件
-	// （真正的重复会在事务内按 app_id + version_code 再次拒绝）。
-	if _, serr := os.Stat(finalPath); serr == nil {
-		os.Remove(tempPath)
-		utils.BadRequest(c, fmt.Sprintf("该版本文件已存在（versionCode=%d）", apkInfo.VersionCode))
-		return
-	} else if !os.IsNotExist(serr) {
-		os.Remove(tempPath)
-		utils.InternalError(c, "检查目标文件失败")
-		return
-	}
-	if err := os.Rename(tempPath, finalPath); err != nil {
-		os.Remove(tempPath)
-		utils.InternalError(c, "文件落盘失败")
-		return
-	}
-
-	// 后续任何失败路径都需要清理 finalPath 和 iconPath
-	iconPath := ""
-	cleanupFiles := func() {
-		if finalPath != "" {
-			if rerr := os.Remove(finalPath); rerr != nil && !os.IsNotExist(rerr) {
-				log.Printf("UploadApk cleanup: remove apk %q: %v", finalPath, rerr)
-			}
-		}
-		if iconPath != "" {
-			if rerr := os.Remove(iconPath); rerr != nil && !os.IsNotExist(rerr) {
-				log.Printf("UploadApk cleanup: remove icon %q: %v", iconPath, rerr)
-			}
-		}
-	}
-
-	// Calculate SHA-256 hash
-	fileHash, err := computeFileHash(finalPath)
+	// Calculate SHA-256 hash（临时文件上算，落盘路径此时还未确定）
+	fileHash, err := computeFileHash(tempPath)
 	if err != nil {
-		log.Printf("Warning: failed to compute file hash for %s: %v", finalPath, err)
+		log.Printf("Warning: failed to compute file hash for %s: %v", tempPath, err)
 		fileHash = ""
 	}
 
-	// Save icon（同样要保证落点位于 icons 子目录内）
-	rawIconPath, ierr := services.SaveIcon(h.cfg.UploadDir, apkInfo.PackageName, versionFileBase, apkInfo.IconData)
-	if ierr == nil && rawIconPath != "" {
-		iconsRoot := filepath.Join(h.cfg.UploadDir, utils.IconSubDir)
-		if _, perr := utils.EnsureInside(iconsRoot, rawIconPath); perr != nil {
-			log.Printf("UploadApk: icon path escaped icons root: %v", perr)
-			_ = os.Remove(rawIconPath)
-			iconPath = ""
-		} else {
-			iconPath = rawIconPath
+	// 落盘路径在事务内才能确定（依赖 app.ID），失败时需要清理这两个文件
+	var apkAbsPath, iconAbsPath string
+	cleanupFiles := func() {
+		for _, p := range []string{apkAbsPath, iconAbsPath} {
+			if p == "" {
+				continue
+			}
+			if rerr := os.Remove(p); rerr != nil && !os.IsNotExist(rerr) {
+				log.Printf("UploadApk cleanup: remove %q: %v", p, rerr)
+			}
 		}
 	}
 
@@ -321,7 +270,6 @@ func (h *AppsHandler) UploadApk(c *gin.Context) {
 				PackageName: apkInfo.PackageName,
 				Name:        apkInfo.AppName,
 				Category:    c.PostForm("category"),
-				IconPath:    iconPath,
 			}
 			if app.Name == "" {
 				app.Name = apkInfo.PackageName
@@ -340,14 +288,46 @@ func (h *AppsHandler) UploadApk(c *gin.Context) {
 			return errVersionExists{code: apkInfo.VersionCode}
 		}
 
+		// === 落盘：路径只由 app.ID + versionCode 决定 ===
+		// 不再拼接 APK 内的包名/版本名，路径与不可信字段彻底解耦；
+		// 数据库只保存相对 UPLOAD_DIR 的路径，数据目录整体迁移后依然可用。
+		apkRelPath := utils.ApkRelPath(app.ID, apkInfo.VersionCode)
+		absPath, perr := utils.ResolveStoragePath(h.cfg.UploadDir, utils.ApkSubDir, apkRelPath)
+		if perr != nil {
+			return fmt.Errorf("拒绝越界路径: %w", perr)
+		}
+		if err := os.MkdirAll(filepath.Dir(absPath), 0755); err != nil {
+			return fmt.Errorf("创建应用目录失败: %w", err)
+		}
+		// 目标已存在说明有残留文件（DB 里并无该版本），直接覆盖会丢失原文件，
+		// 这里保守地报错，由管理员确认后再处理。
+		if _, serr := os.Stat(absPath); serr == nil {
+			return fmt.Errorf("目标文件已存在: %s", apkRelPath)
+		} else if !os.IsNotExist(serr) {
+			return fmt.Errorf("检查目标文件失败: %w", serr)
+		}
+		if err := os.Rename(tempPath, absPath); err != nil {
+			return fmt.Errorf("文件落盘失败: %w", err)
+		}
+		apkAbsPath = absPath
+
+		// 图标同样按 ID 落盘，返回相对路径
+		iconRelPath, ierr := services.SaveIcon(h.cfg.UploadDir, app.ID, apkInfo.VersionCode, apkInfo.IconData)
+		if ierr != nil {
+			log.Printf("UploadApk: save icon failed: %v", ierr)
+			iconRelPath = ""
+		} else if iconRelPath != "" {
+			iconAbsPath, _ = utils.ResolveStoragePath(h.cfg.UploadDir, utils.IconSubDir, iconRelPath)
+		}
+
 		version = models.AppVersion{
 			AppID:       app.ID,
 			VersionName: safeVersionName,
 			VersionCode: apkInfo.VersionCode,
 			FileSize:    file.Size,
-			FilePath:    finalPath,
+			FilePath:    apkRelPath,
 			FileHash:    fileHash,
-			IconPath:    iconPath,
+			IconPath:    iconRelPath,
 			MinSDK:      apkInfo.MinSDK,
 			TargetSDK:   apkInfo.TargetSDK,
 			Permissions: encodePermissions(apkInfo.Permissions),
@@ -367,15 +347,17 @@ func (h *AppsHandler) UploadApk(c *gin.Context) {
 		}
 
 		// 应用还没图标时，把当前版本图标提升为应用图标
-		if iconPath != "" && app.IconPath == "" {
-			if err := tx.Model(&app).Update("icon_path", iconPath).Error; err != nil {
+		if iconRelPath != "" && app.IconPath == "" {
+			if err := tx.Model(&app).Update("icon_path", iconRelPath).Error; err != nil {
 				return fmt.Errorf("更新应用图标失败: %w", err)
 			}
+			app.IconPath = iconRelPath
 		}
 		return nil
 	})
 
 	if txErr != nil {
+		os.Remove(tempPath)
 		cleanupFiles()
 		if dup, ok := txErr.(errVersionExists); ok {
 			utils.BadRequest(c, fmt.Sprintf("该版本已存在（versionCode=%d）", dup.code))
@@ -542,17 +524,11 @@ func (h *AppsHandler) DeleteApp(c *gin.Context) {
 
 	// 记录删除成功后再清理文件（best-effort）
 	for _, v := range versions {
-		if v.FilePath != "" {
-			if err := os.Remove(v.FilePath); err != nil && !os.IsNotExist(err) {
-				log.Printf("Warning: failed to delete APK file %s: %v", v.FilePath, err)
-			}
-		}
-		if v.IconPath != "" {
-			if err := os.Remove(v.IconPath); err != nil && !os.IsNotExist(err) {
-				log.Printf("Warning: failed to delete icon file %s: %v", v.IconPath, err)
-			}
-		}
+		h.removeStoredFile(utils.ApkSubDir, v.FilePath)
+		h.removeStoredFile(utils.IconSubDir, v.IconPath)
 	}
+	// 该应用的整个存储目录此时应已为空，顺手回收（非空则忽略）
+	h.removeEmptyAppDirs(app.ID)
 
 	utils.Success(c, nil)
 }
@@ -625,18 +601,34 @@ func (h *AppsHandler) DeleteVersion(c *gin.Context) {
 		return
 	}
 
-	if version.FilePath != "" {
-		if err := os.Remove(version.FilePath); err != nil && !os.IsNotExist(err) {
-			log.Printf("Warning: failed to delete APK file %s: %v", version.FilePath, err)
-		}
-	}
-	if version.IconPath != "" {
-		if err := os.Remove(version.IconPath); err != nil && !os.IsNotExist(err) {
-			log.Printf("Warning: failed to delete icon file %s: %v", version.IconPath, err)
-		}
-	}
+	h.removeStoredFile(utils.ApkSubDir, version.FilePath)
+	h.removeStoredFile(utils.IconSubDir, version.IconPath)
 
 	utils.Success(c, nil)
+}
+
+// removeStoredFile 按数据库中的相对路径删除文件（best-effort）。
+// 删除失败只是磁盘空间泄漏，记录日志即可，不影响接口结果。
+func (h *AppsHandler) removeStoredFile(subDir, relPath string) {
+	if relPath == "" {
+		return
+	}
+	absPath, err := utils.ResolveStoragePath(h.cfg.UploadDir, subDir, relPath)
+	if err != nil {
+		log.Printf("Warning: illegal stored path %q: %v", relPath, err)
+		return
+	}
+	if err := os.Remove(absPath); err != nil && !os.IsNotExist(err) {
+		log.Printf("Warning: failed to delete file %s: %v", absPath, err)
+	}
+}
+
+// removeEmptyAppDirs 删除应用对应的 apk/<id>、icons/<id> 目录（仅在为空时成功）
+func (h *AppsHandler) removeEmptyAppDirs(appID uint) {
+	id := strconv.FormatUint(uint64(appID), 10)
+	for _, sub := range []string{utils.ApkSubDir, utils.IconSubDir} {
+		_ = os.Remove(filepath.Join(h.cfg.UploadDir, sub, id))
+	}
 }
 
 // GetCategories returns list of unique categories

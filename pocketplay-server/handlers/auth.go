@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -200,6 +199,25 @@ func contentDisposition(name string) string {
 	return fmt.Sprintf("attachment; filename=\"%s\"; filename*=UTF-8''%s", ascii, url.PathEscape(name))
 }
 
+// downloadFileName 组装对用户友好的下载文件名：<包名>-<版本名>.apk。
+// 磁盘上的文件名只由 ID 构成（与 APK 内字段解耦），因此这里按数据库字段还原。
+func downloadFileName(version *models.AppVersion) string {
+	var app models.App
+	pkg := ""
+	if database.DB.Select("package_name").First(&app, version.AppID).Error == nil {
+		pkg = app.PackageName
+	}
+	name := strings.TrimSpace(version.VersionName)
+	switch {
+	case pkg != "" && name != "":
+		return fmt.Sprintf("%s-%s.apk", pkg, name)
+	case pkg != "":
+		return fmt.Sprintf("%s-%d.apk", pkg, version.VersionCode)
+	default:
+		return fmt.Sprintf("app-%d.apk", version.ID)
+	}
+}
+
 // ServeFile 通过版本 ID 提供 APK 文件下载。
 // 即便 FilePath 来自数据库（理论上可信），也强制做一次根目录前缀校验，
 // 与图标接口对齐，杜绝数据被异常写入后导致的任意文件读取风险。
@@ -218,8 +236,7 @@ func ServeFile(c *gin.Context) {
 		return
 	}
 
-	apkRoot := filepath.Join(cfg.UploadDir, utils.ApkSubDir)
-	safePath, perr := utils.EnsureInside(apkRoot, version.FilePath)
+	safePath, perr := utils.ResolveStoragePath(cfg.UploadDir, utils.ApkSubDir, version.FilePath)
 	if perr != nil {
 		log.Printf("ServeFile: illegal path %q: %v", version.FilePath, perr)
 		utils.BadRequest(c, "非法文件路径")
@@ -236,7 +253,9 @@ func ServeFile(c *gin.Context) {
 		Where("id = ?", version.ID).
 		UpdateColumn("downloads", gorm.Expr("downloads + 1"))
 
-	c.Header("Content-Disposition", contentDisposition(filepath.Base(safePath)))
+	// 磁盘文件名现在只是 <versionCode>.apk，对用户没有意义，
+	// 下载名按"包名-版本名"组装（缺失时回退到磁盘文件名）。
+	c.Header("Content-Disposition", contentDisposition(downloadFileName(&version)))
 	c.Header("Content-Type", "application/vnd.android.package-archive")
 	c.File(safePath)
 }
@@ -263,8 +282,7 @@ func ServeAppIcon(c *gin.Context) {
 		return
 	}
 
-	iconRoot := filepath.Join(cfg.UploadDir, utils.IconSubDir)
-	safePath, perr := utils.EnsureInside(iconRoot, app.IconPath)
+	safePath, perr := utils.ResolveStoragePath(cfg.UploadDir, utils.IconSubDir, app.IconPath)
 	if perr != nil {
 		log.Printf("ServeAppIcon: illegal path %q: %v", app.IconPath, perr)
 		utils.BadRequest(c, "非法图标路径")
@@ -295,8 +313,7 @@ func ServeVersionIcon(c *gin.Context) {
 		return
 	}
 
-	iconRoot := filepath.Join(cfg.UploadDir, utils.IconSubDir)
-	safePath, perr := utils.EnsureInside(iconRoot, version.IconPath)
+	safePath, perr := utils.ResolveStoragePath(cfg.UploadDir, utils.IconSubDir, version.IconPath)
 	if perr != nil {
 		log.Printf("ServeVersionIcon: illegal path %q: %v", version.IconPath, perr)
 		utils.BadRequest(c, "非法图标路径")
