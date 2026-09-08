@@ -22,8 +22,12 @@ func Init(cfg *config.Config) {
 		log.Fatalf("Failed to create database directory: %v", err)
 	}
 
+	// SQLite 的外键约束默认每个连接都关闭；显式开启 foreign_keys 让级联/约束生效。
+	// 同时启用 WAL 与 busy_timeout，缓解下载计数与上传并发写时的 "database is locked"。
+	dsn := cfg.DBPath + "?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)"
+
 	var err error
-	DB, err = gorm.Open(sqlite.Open(cfg.DBPath), &gorm.Config{})
+	DB, err = gorm.Open(sqlite.Open(dsn), &gorm.Config{})
 	if err != nil {
 		log.Fatalf("Failed to connect to database: %v", err)
 	}

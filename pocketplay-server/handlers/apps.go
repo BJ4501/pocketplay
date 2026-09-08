@@ -430,9 +430,32 @@ func (h *AppsHandler) DeleteApp(c *gin.Context) {
 		return
 	}
 
-	// Delete files first, logging any failures
+	// 先在事务内显式删除记录（版本再应用），提交成功后再删文件。
+	// 若反过来先删文件，一旦 DB 删除失败，文件已丢而记录仍在，数据更不一致。
+	// 文件删除失败只是磁盘空间泄漏，仅记录日志即可。
 	var versions []models.AppVersion
 	database.DB.Where("app_id = ?", app.ID).Find(&versions)
+
+	txErr := database.DB.Transaction(func(tx *gorm.DB) error {
+		// 先把默认版本指针置空，避免外键/约束在删版本时报错
+		if err := tx.Model(&models.App{}).Where("id = ?", app.ID).Update("default_ver_id", nil).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("app_id = ?", app.ID).Delete(&models.AppVersion{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Delete(&models.App{}, app.ID).Error; err != nil {
+			return err
+		}
+		return nil
+	})
+	if txErr != nil {
+		log.Printf("Error: failed to delete app from DB (ID=%d): %v", app.ID, txErr)
+		utils.InternalError(c, "删除应用失败")
+		return
+	}
+
+	// 记录删除成功后再清理文件（best-effort）
 	for _, v := range versions {
 		if v.FilePath != "" {
 			if err := os.Remove(v.FilePath); err != nil && !os.IsNotExist(err) {
@@ -444,13 +467,6 @@ func (h *AppsHandler) DeleteApp(c *gin.Context) {
 				log.Printf("Warning: failed to delete icon file %s: %v", v.IconPath, err)
 			}
 		}
-	}
-
-	// Delete from DB (cascades to versions via GORM constraint)
-	if err := database.DB.Delete(&app).Error; err != nil {
-		log.Printf("Error: failed to delete app from DB (ID=%d): %v", app.ID, err)
-		utils.InternalError(c, "删除应用失败")
-		return
 	}
 
 	utils.Success(c, nil)
@@ -514,7 +530,13 @@ func (h *AppsHandler) DeleteVersion(c *gin.Context) {
 		return
 	}
 
-	// Delete files with error logging
+	// 先删数据库记录，成功后再删文件（文件删失败仅泄漏磁盘空间）
+	if err := database.DB.Delete(&version).Error; err != nil {
+		log.Printf("Error: failed to delete version from DB (ID=%d): %v", version.ID, err)
+		utils.InternalError(c, "删除版本失败")
+		return
+	}
+
 	if version.FilePath != "" {
 		if err := os.Remove(version.FilePath); err != nil && !os.IsNotExist(err) {
 			log.Printf("Warning: failed to delete APK file %s: %v", version.FilePath, err)
@@ -526,7 +548,6 @@ func (h *AppsHandler) DeleteVersion(c *gin.Context) {
 		}
 	}
 
-	database.DB.Delete(&version)
 	utils.Success(c, nil)
 }
 
