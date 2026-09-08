@@ -2,9 +2,12 @@ import api from './api'
 import type { AppInfo, AppVersion, PaginatedResponse } from '@/types/app'
 
 // 给 <img>/下载等原生请求的 URL 附加 token（这些请求无法设置 Authorization 头）。
-// 仅在已登录时附加；公开模式下 GET 本就放行，附加也无副作用。
+// 仅在非 public 模式下附加：公开模式 GET 本就放行，附加 token 只会让每个 <img>
+// 带上长效凭证、并因 token 变化导致浏览器缓存 key 失效。
 function withToken(url: string): string {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
+  if (typeof window === 'undefined') return url
+  if (localStorage.getItem('pp-access-mode') === 'public') return url
+  const token = localStorage.getItem('token')
   return token ? `${url}?token=${encodeURIComponent(token)}` : url
 }
 
