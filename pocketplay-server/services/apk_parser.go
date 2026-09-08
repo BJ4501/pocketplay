@@ -1417,11 +1417,27 @@ func SaveIcon(uploadDir string, packageName string, versionName string, iconData
 		return "", fmt.Errorf("failed to create icon directory: %w", err)
 	}
 
-	iconPath := filepath.Join(iconDir, versionName+".png")
+	// 按实际图片格式决定扩展名（阶段 B/回退可能是 webp），
+	// 让下载/图标接口的 c.File 能返回正确的 Content-Type。
+	iconPath := filepath.Join(iconDir, versionName+detectImageExt(iconData))
 	if err := os.WriteFile(iconPath, iconData, 0644); err != nil {
 		return "", fmt.Errorf("failed to write icon: %w", err)
 	}
 
 	// 返回完整绝对路径，不再硬编码相对路径
 	return iconPath, nil
+}
+
+// detectImageExt 根据魔数判断图片格式并返回扩展名，无法识别时回退 .png。
+func detectImageExt(data []byte) string {
+	switch {
+	case len(data) >= 8 && bytes.HasPrefix(data, []byte{0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A}):
+		return ".png"
+	case len(data) >= 12 && bytes.Equal(data[0:4], []byte("RIFF")) && bytes.Equal(data[8:12], []byte("WEBP")):
+		return ".webp"
+	case len(data) >= 3 && bytes.HasPrefix(data, []byte{0xFF, 0xD8, 0xFF}):
+		return ".jpg"
+	default:
+		return ".png"
+	}
 }
