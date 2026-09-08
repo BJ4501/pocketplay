@@ -76,13 +76,19 @@ func (h *AuthHandler) Login(c *gin.Context) {
 
 func (h *AuthHandler) GetCurrentUser(c *gin.Context) {
 	userID, _ := c.Get("user_id")
-	username, _ := c.Get("username")
-	role, _ := c.Get("role")
+
+	// 查库返回最新用户信息，而不是回显 token 里的 claims。
+	// 用户被删除或降级后，前端调用本接口即可拿到真实状态（被删则 401）。
+	var user models.User
+	if err := database.DB.First(&user, userID).Error; err != nil {
+		utils.Unauthorized(c, "用户不存在或已被删除")
+		return
+	}
 
 	utils.Success(c, gin.H{
-		"user_id":  userID,
-		"username": username,
-		"role":     role,
+		"user_id":  user.ID,
+		"username": user.Username,
+		"role":     user.Role,
 	})
 }
 
