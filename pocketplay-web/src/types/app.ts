@@ -50,6 +50,7 @@ export interface LoginResponse {
 export interface PublicSettings {
   site_name: string
   access_mode: 'public' | 'login_required'
+  upload_max_size: number // 字节
 }
 
 export interface PaginatedResponse<T> {

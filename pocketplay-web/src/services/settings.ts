@@ -6,7 +6,7 @@ export const settingsService = {
     return api.get<{ code: number; data: PublicSettings }>('/settings/public')
   },
 
-  update(data: { site_name?: string; access_mode?: string }) {
+  update(data: { site_name?: string; access_mode?: string; upload_max_size?: number }) {
     return api.put('/settings', data)
   },
 }

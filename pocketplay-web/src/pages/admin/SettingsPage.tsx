@@ -2,19 +2,21 @@ import { useState, useEffect } from 'react'
 import { useSetAtom } from 'jotai'
 import { AdminLayout } from '@/layouts/AdminLayout'
 import { settingsService } from '@/services/settings'
-import { accessModeAtom } from '@/atoms/settings'
-import { Globe, Shield, CheckCircle, Circle, Save } from 'lucide-react'
-import type { PublicSettings as Settings } from '@/types/app'
+import { accessModeAtom, siteNameAtom } from '@/atoms/settings'
+import { Globe, Shield, CheckCircle, Circle, Save, HardDrive } from 'lucide-react'
 
 type AccessMode = 'public' | 'login_required'
 
+const BYTES_PER_MB = 1024 * 1024
+
 export default function SettingsPage() {
-  const [, setSettings] = useState<Settings>({ site_name: '', access_mode: 'public' })
   const [siteName, setSiteName] = useState('')
   const [accessMode, setAccessMode] = useState<AccessMode>('public')
+  const [uploadMaxMB, setUploadMaxMB] = useState('')
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
   const setAccessModeGlobal = useSetAtom(accessModeAtom)
+  const setSiteNameGlobal = useSetAtom(siteNameAtom)
 
   useEffect(() => {
     loadSettings()
@@ -24,20 +26,30 @@ export default function SettingsPage() {
     try {
       const res = await settingsService.getPublic()
       const data = res.data.data
-      setSettings(data)
       setSiteName(data.site_name)
       setAccessMode(data.access_mode)
+      setUploadMaxMB(String(Math.round((data.upload_max_size || 0) / BYTES_PER_MB)))
     } catch (err) {
       console.error('Failed to load settings:', err)
     }
   }
 
   const handleSave = async () => {
-    setSaving(true)
     setMessage('')
+    const mb = Number(uploadMaxMB)
+    if (!Number.isFinite(mb) || mb <= 0) {
+      setMessage('上传上限必须是大于 0 的数字（MB）')
+      return
+    }
+    setSaving(true)
     try {
-      await settingsService.update({ site_name: siteName, access_mode: accessMode })
+      await settingsService.update({
+        site_name: siteName,
+        access_mode: accessMode,
+        upload_max_size: Math.round(mb * BYTES_PER_MB),
+      })
       setAccessModeGlobal(accessMode)
+      setSiteNameGlobal(siteName)
       setMessage('设置已保存')
     } catch (err: any) {
       setMessage(err.message || '保存失败')
@@ -96,6 +108,27 @@ export default function SettingsPage() {
             onChange={(e) => setSiteName(e.target.value)}
             className="w-full h-11 px-4 bg-surface border border-border rounded-lg text-sm focus:outline-none focus:border-primary"
           />
+        </div>
+
+        {/* Upload size card */}
+        <div className="bg-card border border-border rounded-xl p-6">
+          <div className="flex items-center gap-2 mb-2">
+            <HardDrive size={20} className="text-primary" />
+            <h3 className="text-lg font-bold">上传大小上限</h3>
+          </div>
+          <p className="text-sm text-text-secondary mb-4">
+            单个 APK 允许上传的最大体积（单位 MB）。
+          </p>
+          <div className="relative">
+            <input
+              type="number"
+              min={1}
+              value={uploadMaxMB}
+              onChange={(e) => setUploadMaxMB(e.target.value)}
+              className="w-full h-11 pl-4 pr-12 bg-surface border border-border rounded-lg text-sm focus:outline-none focus:border-primary"
+            />
+            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-text-secondary">MB</span>
+          </div>
         </div>
 
         {/* Save */}

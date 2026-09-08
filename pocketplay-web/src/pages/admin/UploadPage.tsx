@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { AdminLayout } from '@/layouts/AdminLayout'
 import { appsService } from '@/services/apps'
+import { settingsService } from '@/services/settings'
 import { UploadCloud, FilePlus, X, CheckCircle, ArrowLeft } from 'lucide-react'
 import { useResponsive } from '@/hooks/useResponsive'
 import { formatFileSize, parsePermissions } from '@/utils/format'
@@ -22,6 +23,7 @@ export default function UploadPage() {
   const [dragOver, setDragOver] = useState(false)
   const [result, setResult] = useState<ParseResult | null>(null)
   const [existingCategories, setExistingCategories] = useState<string[]>([])
+  const [maxUploadSize, setMaxUploadSize] = useState<number | null>(null)
   const { isMobile } = useResponsive()
   const navigate = useNavigate()
 
@@ -29,6 +31,10 @@ export default function UploadPage() {
     appsService
       .getCategories()
       .then((res) => setExistingCategories(res.data.data || []))
+      .catch(() => {})
+    settingsService
+      .getPublic()
+      .then((res) => setMaxUploadSize(res.data.data?.upload_max_size || null))
       .catch(() => {})
   }, [])
 
@@ -43,9 +49,13 @@ export default function UploadPage() {
       alert('只支持 .apk 文件')
       return
     }
+    if (maxUploadSize && f.size > maxUploadSize) {
+      alert(`文件大小超过限制（最大 ${formatFileSize(maxUploadSize)}）`)
+      return
+    }
     setFile(f)
     setResult(null)
-  }, [])
+  }, [maxUploadSize])
 
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault()
@@ -175,7 +185,9 @@ export default function UploadPage() {
           <p className="text-text-secondary">
             拖拽 APK 文件到此处上传，或<span className="text-primary">点击选择文件</span>
           </p>
-          <p className="text-xs text-text-muted">仅支持 .apk 格式 · 最大 1 GB</p>
+          <p className="text-xs text-text-muted">
+            仅支持 .apk 格式{maxUploadSize ? ` · 最大 ${formatFileSize(maxUploadSize)}` : ''}
+          </p>
         </div>
       ) : file ? (
         <div className="space-y-4">

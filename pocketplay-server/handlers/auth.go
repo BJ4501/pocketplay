@@ -258,10 +258,13 @@ func ServeVersionIcon(c *gin.Context) {
 func GetPublicSettings(c *gin.Context) {
 	accessMode := database.GetSetting(utils.SettingAccessMode, utils.DefaultAccessMode)
 	siteName := database.GetSetting(utils.SettingSiteName, utils.DefaultSiteName)
+	uploadMaxStr := database.GetSetting(utils.SettingUploadMaxSize, utils.DefaultUploadMaxSize)
+	uploadMax, _ := strconv.ParseInt(uploadMaxStr, 10, 64)
 
 	utils.Success(c, gin.H{
-		"site_name":   siteName,
-		"access_mode": accessMode,
+		"site_name":       siteName,
+		"access_mode":     accessMode,
+		"upload_max_size": uploadMax,
 	})
 }
 
