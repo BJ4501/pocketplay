@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync"
 	"time"
 
 	"pocketplay-server/config"
@@ -36,6 +37,18 @@ const (
 	defaultPageSize = 20
 	maxPageSize     = 100
 )
+
+// packageUploadLocks 按包名串行化上传，避免两个管理员同时上传同一包名时
+// 并发 First → 同时 Create → 撞唯一索引回滚等竞态。
+var packageUploadLocks sync.Map // packageName -> *sync.Mutex
+
+// lockPackageUpload 获取指定包名的互斥锁，返回释放函数。
+func lockPackageUpload(pkg string) func() {
+	v, _ := packageUploadLocks.LoadOrStore(pkg, &sync.Mutex{})
+	mu := v.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
+}
 
 // =============================================================================
 // 应用浏览 Handler
@@ -196,6 +209,10 @@ func (h *AppsHandler) UploadApk(c *gin.Context) {
 		utils.BadRequest(c, "版本名不合法: "+err.Error())
 		return
 	}
+
+	// 按包名串行化后续的落盘 + 事务，避免同包名并发上传的竞态
+	unlock := lockPackageUpload(apkInfo.PackageName)
+	defer unlock()
 
 	// === 计算最终落盘路径并做越界校验 ===
 	// 版本唯一性约束是 app_id + version_code，而 versionName 在不同 versionCode
