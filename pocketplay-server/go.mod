@@ -8,6 +8,7 @@ require (
 	github.com/glebarez/sqlite v1.11.0
 	github.com/golang-jwt/jwt/v5 v5.3.0
 	golang.org/x/crypto v0.48.0
+	golang.org/x/time v0.16.0
 	gorm.io/gorm v1.30.0
 )
 

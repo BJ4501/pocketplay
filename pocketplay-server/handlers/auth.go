@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"pocketplay-server/config"
@@ -16,12 +17,41 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/crypto/bcrypt"
+	"golang.org/x/time/rate"
 	"gorm.io/gorm"
 )
 
 // loginFailureDelay 是登录失败的固定延迟时间，用于减缓在线密码爆破。
 // 对所有失败路径（用户不存在 / 密码错误）统一延迟，避免时序探测出用户名是否存在。
 const loginFailureDelay = 1 * time.Second
+
+// ipRateLimiter 为每个来源 IP 维护一个令牌桶，用于给登录接口限流，
+// 弥补 time.Sleep 对并发爆破几乎无效的问题。
+type ipRateLimiter struct {
+	mu       sync.Mutex
+	limiters map[string]*rate.Limiter
+	r        rate.Limit
+	b        int
+}
+
+func newIPRateLimiter(r rate.Limit, b int) *ipRateLimiter {
+	return &ipRateLimiter{limiters: make(map[string]*rate.Limiter), r: r, b: b}
+}
+
+func (l *ipRateLimiter) allow(ip string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	lim, ok := l.limiters[ip]
+	if !ok {
+		lim = rate.NewLimiter(l.r, l.b)
+		l.limiters[ip] = lim
+	}
+	return lim.Allow()
+}
+
+// loginLimiter：每个 IP 平均每 3 秒补充 1 个令牌、突发上限 5 次，
+// 允许正常用户偶尔重试，同时显著拖慢爆破。
+var loginLimiter = newIPRateLimiter(rate.Every(3*time.Second), 5)
 
 type AuthHandler struct {
 	cfg *config.Config
@@ -41,6 +71,12 @@ type LoginRequest struct {
 }
 
 func (h *AuthHandler) Login(c *gin.Context) {
+	// 基于来源 IP 的令牌桶限流，减缓在线爆破
+	if !loginLimiter.allow(c.ClientIP()) {
+		utils.Error(c, http.StatusTooManyRequests, "登录尝试过于频繁，请稍后再试")
+		return
+	}
+
 	var req LoginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		utils.BadRequest(c, "请输入用户名和密码")
