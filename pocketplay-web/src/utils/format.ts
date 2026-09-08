@@ -16,5 +16,15 @@ export function formatDate(dateStr: string): string {
 
 export function parsePermissions(perms: string): string[] {
   if (!perms) return []
-  return perms.split(',').map((p) => p.trim()).filter(Boolean)
+  const trimmed = perms.trim()
+  // 新格式为 JSON 数组；兼容旧的逗号分隔记录
+  if (trimmed.startsWith('[')) {
+    try {
+      const arr = JSON.parse(trimmed)
+      if (Array.isArray(arr)) return arr.map((p) => String(p).trim()).filter(Boolean)
+    } catch {
+      // 解析失败则回退到逗号分隔
+    }
+  }
+  return trimmed.split(',').map((p) => p.trim()).filter(Boolean)
 }

@@ -3,6 +3,7 @@ package handlers
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -338,7 +339,7 @@ func (h *AppsHandler) UploadApk(c *gin.Context) {
 			IconPath:    iconPath,
 			MinSDK:      apkInfo.MinSDK,
 			TargetSDK:   apkInfo.TargetSDK,
-			Permissions: joinPermissions(apkInfo.Permissions),
+			Permissions: encodePermissions(apkInfo.Permissions),
 			ChangeLog:   c.PostForm("change_log"),
 		}
 		if err := tx.Create(&version).Error; err != nil {
@@ -604,14 +605,15 @@ func (h *AppsHandler) GetCategories(c *gin.Context) {
 	utils.Success(c, categories)
 }
 
-// joinPermissions joins permission names with comma separator
-func joinPermissions(perms []string) string {
-	result := ""
-	for i, p := range perms {
-		if i > 0 {
-			result += ","
-		}
-		result += p
+// encodePermissions 将权限列表序列化为 JSON 数组字符串，与模型默认值 '[]' 一致。
+// 统一存 JSON（而非逗号分隔），前端用 JSON.parse 解析，避免两种格式并存。
+func encodePermissions(perms []string) string {
+	if len(perms) == 0 {
+		return "[]"
 	}
-	return result
+	b, err := json.Marshal(perms)
+	if err != nil {
+		return "[]"
+	}
+	return string(b)
 }
