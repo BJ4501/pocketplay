@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useAtom } from 'jotai'
 import { mobileMenuOpenAtom } from '@/atoms/ui'
 import { Link } from 'react-router-dom'
@@ -12,6 +13,21 @@ interface MobileSidebarProps {
 
 export function MobileSidebar({ isLoggedIn, isAdmin, username, onLogout }: MobileSidebarProps) {
   const [open, setOpen] = useAtom(mobileMenuOpenAtom)
+
+  // 打开时锁定 body 滚动并支持 Esc 关闭
+  useEffect(() => {
+    if (!open) return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [open, setOpen])
 
   if (!open) return null
 
