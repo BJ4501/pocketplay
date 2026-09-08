@@ -14,7 +14,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 
 	"pocketplay-server/config"
 	"pocketplay-server/database"
@@ -175,17 +174,23 @@ func (h *AppsHandler) UploadApk(c *gin.Context) {
 		return
 	}
 
-	// Save uploaded file to temp directory
-	timestamp := time.Now().UnixNano()
-	tempName := fmt.Sprintf("upload_%d.apk", timestamp)
-	tempPath := filepath.Join(h.cfg.UploadDir, utils.ApkSubDir, tempName)
-
-	if err := os.MkdirAll(filepath.Dir(tempPath), 0755); err != nil {
+	// Save uploaded file to a dedicated temp directory (与正式 apk/ 目录分开，
+	// 崩溃残留不会混进包名目录；仍在 UPLOAD_DIR 下以保证 os.Rename 同文件系统)
+	tmpDir := filepath.Join(h.cfg.UploadDir, utils.TmpSubDir)
+	if err := os.MkdirAll(tmpDir, 0755); err != nil {
 		utils.InternalError(c, "创建上传目录失败")
 		return
 	}
+	tmpFile, err := os.CreateTemp(tmpDir, "upload_*.apk")
+	if err != nil {
+		utils.InternalError(c, "创建临时文件失败")
+		return
+	}
+	tempPath := tmpFile.Name()
+	tmpFile.Close() // 交给 SaveUploadedFile 写入
 
 	if err := c.SaveUploadedFile(file, tempPath); err != nil {
+		os.Remove(tempPath)
 		utils.InternalError(c, "文件保存失败")
 		return
 	}

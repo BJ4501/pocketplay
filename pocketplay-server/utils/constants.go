@@ -4,6 +4,7 @@ package utils
 const (
 	ApkSubDir  = "apk"
 	IconSubDir = "icons"
+	TmpSubDir  = "tmp" // 上传中转临时目录，与正式的 apk/ 分开，避免残留混入包名目录
 )
 
 // 用户角色常量
