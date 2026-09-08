@@ -55,6 +55,27 @@ runs:
       working-directory: pocketplay-web
       run: yarn build
 
+    - name: Go format check (gofmt)
+      shell: bash
+      working-directory: pocketplay-server
+      run: |
+        unformatted=$(gofmt -l .)
+        if [ -n "$unformatted" ]; then
+          echo "以下文件未通过 gofmt，请运行 gofmt -w ："
+          echo "$unformatted"
+          exit 1
+        fi
+
+    - name: Go vet
+      shell: bash
+      working-directory: pocketplay-server
+      run: go vet ./...
+
+    - name: Go test
+      shell: bash
+      working-directory: pocketplay-server
+      run: go test ./...
+
     - name: Copy frontend dist to backend
       shell: bash
       run: cp -r pocketplay-web/dist pocketplay-server/dist
@@ -62,7 +83,7 @@ runs:
     - name: Build backend
       shell: bash
       working-directory: pocketplay-server
-      run: CGO_ENABLED=0 go build -o pocketplay-server .
+      run: CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o pocketplay-server .
 
     - name: Build Docker image
       if: inputs.build-docker == 'true'
