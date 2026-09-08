@@ -324,19 +324,10 @@ func UpdateSettings(c *gin.Context) {
 		return
 	}
 
-	if req.SiteName != nil {
-		if err := database.SetSetting(utils.SettingSiteName, *req.SiteName); err != nil {
-			utils.InternalError(c, "保存站点名称失败")
-			return
-		}
-	}
+	// 先校验所有字段，全部合法后再写入，避免"部分成功"（如 site_name 已写、access_mode 校验失败）
 	if req.AccessMode != nil {
 		if *req.AccessMode != utils.AccessModePublic && *req.AccessMode != utils.AccessModeLoginRequired {
 			utils.BadRequest(c, "访问模式只能是 public 或 login_required")
-			return
-		}
-		if err := database.SetSetting(utils.SettingAccessMode, *req.AccessMode); err != nil {
-			utils.InternalError(c, "保存访问模式失败")
 			return
 		}
 	}
@@ -345,6 +336,21 @@ func UpdateSettings(c *gin.Context) {
 			utils.BadRequest(c, "上传上限必须在 1 字节 ~ 10 GiB 之间")
 			return
 		}
+	}
+
+	if req.SiteName != nil {
+		if err := database.SetSetting(utils.SettingSiteName, *req.SiteName); err != nil {
+			utils.InternalError(c, "保存站点名称失败")
+			return
+		}
+	}
+	if req.AccessMode != nil {
+		if err := database.SetSetting(utils.SettingAccessMode, *req.AccessMode); err != nil {
+			utils.InternalError(c, "保存访问模式失败")
+			return
+		}
+	}
+	if req.UploadMaxSize != nil {
 		if err := database.SetSetting(utils.SettingUploadMaxSize, strconv.FormatInt(*req.UploadMaxSize, 10)); err != nil {
 			utils.InternalError(c, "保存上传上限失败")
 			return
