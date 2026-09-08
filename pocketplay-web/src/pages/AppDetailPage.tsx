@@ -4,7 +4,6 @@ import { appsService } from '@/services/apps'
 import { queryKeys } from '@/services/queryKeys'
 import { getErrorMessage } from '@/utils/helpers'
 import { MainLayout } from '@/layouts/MainLayout'
-import { useResponsive } from '@/hooks/useResponsive'
 import { triggerDownload } from '@/utils/download'
 import { Spinner } from '@/components/Spinner'
 import { formatFileSize, formatDate, parsePermissions } from '@/utils/format'
@@ -13,7 +12,6 @@ import { ArrowLeft, Download, CheckCircle } from 'lucide-react'
 export default function AppDetailPage() {
   const { id } = useParams<{ id: string }>()
   const appId = id ? parseInt(id) : 0
-  const { isMobile } = useResponsive()
 
   const appQuery = useQuery({
     queryKey: queryKeys.apps.detail(appId),
@@ -65,33 +63,27 @@ export default function AppDetailPage() {
   return (
     <MainLayout mobileHeader={{ title: '应用详情', backTo: '/' }}>
       <div className="max-w-4xl mx-auto px-4 py-4 md:py-6">
-        {/* Back button (desktop only; mobile uses the top bar) */}
-        {!isMobile && (
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 text-sm text-text-secondary hover:text-text-primary mb-4 transition-colors"
-          >
-            <ArrowLeft size={16} />
-            <span>返回</span>
-          </Link>
-        )}
+        {/* 返回入口：移动端顶部已有返回栏，这里只在桌面端显示 */}
+        <Link
+          to="/"
+          className="hidden md:inline-flex items-center gap-1.5 text-sm text-text-secondary hover:text-text-primary mb-4 transition-colors"
+        >
+          <ArrowLeft size={16} />
+          <span>返回</span>
+        </Link>
 
         {/* App info */}
-        <div className={`flex gap-4 md:gap-6 ${isMobile ? '' : 'items-start'}`}>
+        <div className="flex gap-4 md:gap-6 md:items-start">
           {/* Icon */}
-          <div className={`rounded-2xl bg-gradient-to-br from-primary/20 to-purple-500/20 flex items-center justify-center shrink-0 ${
-            isMobile ? 'w-20 h-20' : 'w-28 h-28'
-          }`}>
+          <div className="w-20 h-20 md:w-28 md:h-28 rounded-2xl bg-gradient-to-br from-primary/20 to-purple-500/20 flex items-center justify-center shrink-0">
             {app.icon_path ? (
               <img
                 src={appsService.getIconUrl(app.id)}
                 alt={app.name}
-                className={`object-contain ${isMobile ? 'w-14 h-14' : 'w-20 h-20'}`}
+                className="object-contain w-14 h-14 md:w-20 md:h-20"
               />
             ) : (
-              <div className={`rounded-xl bg-primary flex items-center justify-center text-white font-bold ${
-                isMobile ? 'w-14 h-14 text-xl' : 'w-20 h-20 text-3xl'
-              }`}>
+              <div className="w-14 h-14 md:w-20 md:h-20 text-xl md:text-3xl rounded-xl bg-primary flex items-center justify-center text-white font-bold">
                 {app.name.charAt(0)}
               </div>
             )}
@@ -130,11 +122,9 @@ export default function AppDetailPage() {
         {defaultVersion && (
           <button
             onClick={() => handleDownload(defaultVersion.id)}
-            className={`mt-4 flex items-center justify-center gap-2 bg-primary text-white rounded-xl font-semibold hover:bg-primary-dark transition-colors ${
-              isMobile ? 'w-full h-12' : 'w-64 h-11'
-            }`}
+            className="mt-4 w-full h-12 md:w-64 md:h-11 flex items-center justify-center gap-2 bg-primary text-white rounded-xl font-semibold hover:bg-primary-dark transition-colors"
           >
-            <Download size={isMobile ? 20 : 18} />
+            <Download className="w-5 h-5 md:w-4.5 md:h-4.5" />
             <span>下载 v{defaultVersion.version_name}</span>
           </button>
         )}
@@ -203,12 +193,11 @@ export default function AppDetailPage() {
                   </div>
                   <button
                     onClick={() => handleDownload(version.id)}
-                    className={`flex items-center justify-center gap-1.5 rounded-lg bg-primary text-white hover:bg-primary-dark transition-colors shrink-0 ${
-                      isMobile ? 'w-9 h-9' : 'h-9 px-4'
-                    }`}
+                    className="w-9 h-9 md:w-auto md:px-4 flex items-center justify-center gap-1.5 rounded-lg bg-primary text-white hover:bg-primary-dark transition-colors shrink-0"
+                    aria-label={`下载 v${version.version_name}`}
                   >
-                    <Download size={isMobile ? 16 : 16} />
-                    {!isMobile && <span className="text-sm font-bold">下载</span>}
+                    <Download size={16} />
+                    <span className="hidden md:inline text-sm font-bold">下载</span>
                   </button>
                 </div>
               ))}

@@ -1,5 +1,4 @@
 import { useAuth } from '@/contexts/AuthContext'
-import { useResponsive } from '@/hooks/useResponsive'
 import { AppHeader } from '@/components/AppHeader'
 import { AdminTabs } from '@/components/AdminTabs'
 import {
@@ -32,7 +31,6 @@ interface AdminLayoutProps {
 
 export function AdminLayout({ children }: AdminLayoutProps) {
   const { isAdmin } = useAuth()
-  const { isMobile } = useResponsive()
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -69,43 +67,38 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       </div>
 
       <div className="flex-1 flex flex-col md:flex-row">
-        {/* Desktop sidebar */}
-        {!isMobile && (
-          <aside className="w-60 border-r border-border bg-card shrink-0">
-            <nav className="p-4 space-y-1">
-              <div className="px-3 py-2 text-xs font-semibold text-text-muted uppercase tracking-wider">
-                管理后台
-              </div>
-              {navItems.map((item) => {
-                const isActive = currentPath === item.path
-                const Icon = item.icon
-                return (
-                  <Link
-                    key={item.path}
-                    to={item.path}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors ${
-                      isActive
-                        ? 'bg-primary/10 text-primary font-medium'
-                        : 'text-text-secondary hover:bg-surface hover:text-text-primary'
-                    }`}
-                  >
-                    <Icon size={18} />
-                    <span>{item.label}</span>
-                  </Link>
-                )
-              })}
-            </nav>
-          </aside>
-        )}
+        {/* 侧边导航（桌面）与底部 Tab（移动）由断点切换 */}
+        <aside className="hidden md:block w-60 border-r border-border bg-card shrink-0">
+          <nav className="p-4 space-y-1">
+            <div className="px-3 py-2 text-xs font-semibold text-text-muted uppercase tracking-wider">
+              管理后台
+            </div>
+            {navItems.map((item) => {
+              const isActive = currentPath === item.path
+              const Icon = item.icon
+              return (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors ${
+                    isActive
+                      ? 'bg-primary/10 text-primary font-medium'
+                      : 'text-text-secondary hover:bg-surface hover:text-text-primary'
+                  }`}
+                >
+                  <Icon size={18} />
+                  <span>{item.label}</span>
+                </Link>
+              )
+            })}
+          </nav>
+        </aside>
 
-        {/* Mobile tabs */}
-        {isMobile && <AdminTabs items={mobileTabs} currentPath={currentPath} />}
+        <AdminTabs items={mobileTabs} currentPath={currentPath} className="md:hidden" />
 
         {/* Content */}
         <main className="flex-1 overflow-auto">
-          <div className={isMobile ? 'p-4' : 'p-6'}>
-            {children}
-          </div>
+          <div className="p-4 md:p-6">{children}</div>
         </main>
       </div>
     </div>

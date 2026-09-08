@@ -1,6 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
-import { useResponsive } from '@/hooks/useResponsive'
 import { useAtom, useAtomValue } from 'jotai'
 import { searchQueryAtom } from '@/atoms/apps'
 import { siteNameAtom } from '@/atoms/settings'
@@ -8,9 +7,13 @@ import { mobileMenuOpenAtom, themeAtom } from '@/atoms/ui'
 import { Search, Menu, Settings, LogOut, Sun, Moon, KeyRound } from 'lucide-react'
 import { useState, useRef, useEffect } from 'react'
 
-export function AppHeader() {
+interface AppHeaderProps {
+  /** 额外的类名，供布局按断点隐藏整个顶栏（sticky 必须直接作用在 header 上） */
+  className?: string
+}
+
+export function AppHeader({ className }: AppHeaderProps = {}) {
   const { user, isAdmin, logout } = useAuth()
-  const { isMobile } = useResponsive()
   const SITE_NAME = useAtomValue(siteNameAtom)
   const [searchInput, setSearchInput] = useAtom(searchQueryAtom)
   const [, setMobileMenuOpen] = useAtom(mobileMenuOpenAtom)
@@ -41,45 +44,49 @@ export function AppHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-50 bg-card border-b border-border">
-      <div className="max-w-7xl mx-auto px-4 h-14 md:h-16 flex items-center gap-3">
+    <header className={`sticky top-0 z-50 bg-card border-b border-border ${className ?? ''}`}>
+      {/* 一套 DOM + 纯 CSS 响应式：搜索框在移动端换行到第二行（order-last + w-full），
+          桌面端回到标题行中间；不再用 JS 判断宽度渲染两套结构。 */}
+      <div className="max-w-7xl mx-auto px-4 py-2.5 md:py-0 md:h-16 flex flex-wrap items-center gap-x-3 gap-y-2.5">
         {/* Logo */}
         <Link to="/" className="flex items-center gap-2 shrink-0">
-          <img src="/logo.svg" alt={SITE_NAME} className={isMobile ? 'h-6 w-auto' : 'h-7 w-auto'} />
+          <img src="/logo.svg" alt={SITE_NAME} className="h-6 md:h-7 w-auto" />
           <span className="text-lg font-bold text-text-primary">
             {SITE_NAME}
           </span>
         </Link>
 
-        {/* Search */}
-        {!isMobile && (
-          <form onSubmit={handleSearch} className="flex-1 max-w-md mx-auto">
-            <div className="relative">
-              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
-              <input
-                type="text"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="搜索应用..."
-                className="w-full h-9 pl-9 pr-3 bg-surface border border-border rounded-full text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30"
-              />
-            </div>
-          </form>
-        )}
+        {/* Search（移动端整行、桌面端居中） */}
+        <form
+          onSubmit={handleSearch}
+          className="order-last w-full md:order-none md:w-auto md:flex-1 md:max-w-md md:mx-auto"
+        >
+          <div className="relative">
+            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="搜索应用..."
+              className="w-full h-10 md:h-9 pl-9 pr-3 bg-surface border border-border rounded-full text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30"
+            />
+          </div>
+        </form>
 
-        {/* Spacer */}
-        {isMobile && <div className="flex-1" />}
+        {/* Spacer（仅移动端把右侧按钮推到行尾） */}
+        <div className="flex-1 md:hidden" />
 
-        {/* Navigation */}
-        {!isMobile && (
-          <nav className="flex items-center gap-1">
-            <button
-              onClick={() => toggleTheme()}
-              className="w-9 h-9 flex items-center justify-center text-text-secondary hover:text-text-primary hover:bg-surface rounded-lg transition-colors"
-              title={theme === 'dark' ? '切换到浅色' : '切换到深色'}
-            >
-              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
+        {/* 主题切换（两端共用同一个按钮） */}
+        <button
+          onClick={() => toggleTheme()}
+          className="w-9 h-9 flex items-center justify-center text-text-secondary hover:text-text-primary hover:bg-surface rounded-lg transition-colors"
+          title={theme === 'dark' ? '切换到浅色' : '切换到深色'}
+        >
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+        </button>
+
+        {/* Navigation（桌面端：管理入口 + 账号下拉） */}
+        <nav className="hidden md:flex items-center gap-1">
             {isAdmin && (
               <Link
                 to="/admin"
@@ -129,60 +136,29 @@ export function AppHeader() {
                 登录
               </Link>
             )}
-          </nav>
-        )}
+        </nav>
 
-        {/* Mobile theme toggle */}
-        {isMobile && (
-          <button
-            onClick={() => toggleTheme()}
-            className="w-8 h-8 flex items-center justify-center rounded-lg text-text-secondary hover:bg-surface transition-colors"
-            title={theme === 'dark' ? '切换到浅色' : '切换到深色'}
-          >
-            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-          </button>
-        )}
-
-        {/* Mobile menu button */}
-        {isMobile && (
-          <button
-            onClick={() => {
-              if (user) {
-                setMobileMenuOpen(true)
-              } else {
-                navigate('/login')
-              }
-            }}
-            className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-surface transition-colors"
-          >
-            {user ? (
-              <div className="w-7 h-7 rounded-full bg-primary flex items-center justify-center text-white text-xs font-bold">
-                {user.username.charAt(0).toUpperCase()}
-              </div>
-            ) : (
-              <Menu size={20} />
-            )}
-          </button>
-        )}
+        {/* 移动端账号入口：已登录打开侧栏，未登录直接去登录页 */}
+        <button
+          onClick={() => {
+            if (user) {
+              setMobileMenuOpen(true)
+            } else {
+              navigate('/login')
+            }
+          }}
+          className="md:hidden w-9 h-9 flex items-center justify-center rounded-lg hover:bg-surface transition-colors"
+          aria-label={user ? '打开菜单' : '登录'}
+        >
+          {user ? (
+            <span className="w-7 h-7 rounded-full bg-primary flex items-center justify-center text-white text-xs font-bold">
+              {user.username.charAt(0).toUpperCase()}
+            </span>
+          ) : (
+            <Menu size={20} />
+          )}
+        </button>
       </div>
-
-      {/* Mobile search */}
-      {isMobile && (
-        <div className="px-4 pb-3">
-          <form onSubmit={handleSearch}>
-            <div className="relative">
-              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
-              <input
-                type="text"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="搜索应用..."
-                className="w-full h-10 pl-9 pr-3 bg-surface border border-border rounded-full text-sm focus:outline-none focus:border-primary"
-              />
-            </div>
-          </form>
-        </div>
-      )}
     </header>
   )
 }

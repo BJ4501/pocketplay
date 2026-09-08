@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AdminLayout } from '@/layouts/AdminLayout'
 import { Spinner } from '@/components/Spinner'
 import { useAuth } from '@/contexts/AuthContext'
-import { useResponsive } from '@/hooks/useResponsive'
 import { usersService } from '@/services/users'
 import { queryKeys } from '@/services/queryKeys'
 import { useToast } from '@/hooks/useToast'
@@ -19,7 +18,6 @@ export default function UserPage() {
   const [newPassword, setNewPassword] = useState('')
   const [newRole, setNewRole] = useState('user')
   const { user: currentUser } = useAuth()
-  const { isMobile } = useResponsive()
   const toast = useToast()
   const confirm = useConfirm()
   const queryClient = useQueryClient()
@@ -168,90 +166,49 @@ export default function UserPage() {
         <div className="flex justify-center py-10">
           <Spinner className="w-6 h-6" />
         </div>
-      ) : isMobile ? (
-        /* Mobile: card list */
-        <div className="space-y-2">
+      ) : (
+        /* 一套 DOM：窄屏自动换行成卡片式两行，宽屏排成一行 */
+        <ul className="bg-card border border-border rounded-xl divide-y divide-border">
           {users.map((u) => (
-            <div key={u.id} className="bg-card border border-border rounded-xl p-3 space-y-2">
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="font-medium text-sm">{u.username}</div>
-                  <div className="text-xs text-text-secondary">{formatDate(u.created_at)}</div>
+            <li
+              key={u.id}
+              className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="font-medium text-sm truncate">{u.username}</div>
+                <div className="text-xs text-text-secondary">
+                  ID {u.id} · {formatDate(u.created_at)}
                 </div>
-                <RoleBadge role={u.role} />
               </div>
-              <div className="flex gap-2">
+              <RoleBadge role={u.role} />
+              <div className="flex items-center gap-1">
                 <button
                   onClick={() => handleChangeRole(u)}
                   disabled={isSelf(u)}
-                  className="flex-1 flex items-center justify-center gap-1 px-3 py-1.5 text-xs border border-border rounded-lg hover:bg-surface disabled:opacity-40"
+                  className="w-11 h-11 md:w-9 md:h-9 flex items-center justify-center text-text-secondary hover:text-primary hover:bg-surface rounded-lg transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
+                  title="修改角色"
+                  aria-label={`修改 ${u.username} 的角色`}
                 >
-                  <Shield size={12} />修改角色
+                  <Shield size={16} />
                 </button>
-                {!isSelf(u) && (
-                  <button
-                    onClick={() => handleDelete(u)}
-                    className="flex items-center justify-center gap-1 px-3 py-1.5 text-xs border border-danger/30 text-danger rounded-lg hover:bg-danger/5"
-                  >
-                    <Trash2 size={12} />删除
-                  </button>
-                )}
+                <button
+                  onClick={() => handleDelete(u)}
+                  disabled={isSelf(u)}
+                  className="w-11 h-11 md:w-9 md:h-9 flex items-center justify-center text-text-secondary hover:text-danger hover:bg-danger/5 rounded-lg transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
+                  title="删除"
+                  aria-label={`删除用户 ${u.username}`}
+                >
+                  <Trash2 size={16} />
+                </button>
               </div>
-            </div>
+            </li>
           ))}
-          {users.length === 0 && <p className="text-center text-text-secondary py-10">暂无用户</p>}
-        </div>
-      ) : (
-        /* Desktop: table */
-        <div className="bg-card border border-border rounded-xl overflow-hidden">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border bg-surface">
-                <th className="text-left px-4 py-3 font-medium text-text-secondary w-16">ID</th>
-                <th className="text-left px-4 py-3 font-medium text-text-secondary">用户名</th>
-                <th className="text-left px-4 py-3 font-medium text-text-secondary">角色</th>
-                <th className="text-left px-4 py-3 font-medium text-text-secondary">创建时间</th>
-                <th className="text-right px-4 py-3 font-medium text-text-secondary">操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.map((u) => (
-                <tr key={u.id} className="border-b border-border hover:bg-surface/50">
-                  <td className="px-4 py-3 text-text-secondary">{u.id}</td>
-                  <td className="px-4 py-3 font-medium">{u.username}</td>
-                  <td className="px-4 py-3"><RoleBadge role={u.role} /></td>
-                  <td className="px-4 py-3 text-text-secondary">{formatDate(u.created_at)}</td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center justify-end gap-1">
-                      <button
-                        onClick={() => handleChangeRole(u)}
-                        disabled={isSelf(u)}
-                        className="p-2 text-text-secondary hover:text-primary hover:bg-surface rounded-lg transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
-                        title="修改角色"
-                      >
-                        <Shield size={15} />
-                      </button>
-                      <button
-                        onClick={() => handleDelete(u)}
-                        disabled={isSelf(u)}
-                        className="p-2 text-text-secondary hover:text-danger hover:bg-danger/5 rounded-lg transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
-                        title="删除"
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {users.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="px-4 py-10 text-center text-text-secondary">暂无用户</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+          {users.length === 0 && (
+            <li className="px-4 py-10 text-center text-text-secondary">暂无用户</li>
+          )}
+        </ul>
       )}
+
     </AdminLayout>
   )
 }

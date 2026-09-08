@@ -1,6 +1,5 @@
 import { useAuth } from '@/contexts/AuthContext'
 import { useOffline } from '@/hooks/useOffline'
-import { useResponsive } from '@/hooks/useResponsive'
 import { AppHeader } from '@/components/AppHeader'
 import { InstallPrompt } from '@/components/InstallPrompt'
 import { MobileSidebar } from '@/components/MobileSidebar'
@@ -19,7 +18,6 @@ interface MainLayoutProps {
 export function MainLayout({ children, mobileHeader }: MainLayoutProps) {
   const { user, isAdmin, logout } = useAuth()
   const isOnline = useOffline()
-  const { isMobile } = useResponsive()
   const navigate = useNavigate()
   const accessMode = useAtomValue(accessModeAtom)
   const SITE_NAME = useAtomValue(siteNameAtom)
@@ -29,7 +27,6 @@ export function MainLayout({ children, mobileHeader }: MainLayoutProps) {
     window.location.href = '/'
   }
 
-  const useMobileBar = isMobile && mobileHeader
   // 强制登录模式下，未登录用户（如登录页）隐藏顶部状态栏
   const hideHeader = accessMode === 'login_required' && !user
 
@@ -42,22 +39,23 @@ export function MainLayout({ children, mobileHeader }: MainLayoutProps) {
         </div>
       )}
 
-      {/* Header */}
-      {hideHeader ? null : useMobileBar ? (
-        <header className="sticky top-0 z-50 bg-card border-b border-border">
+      {/* Header：页面提供 mobileHeader 时，移动端用简化标题栏、桌面端仍用完整 AppHeader，
+          两者用 CSS 断点切换，不再靠 JS 判断窗口宽度 */}
+      {!hideHeader && mobileHeader && (
+        <header className="md:hidden sticky top-0 z-50 bg-card border-b border-border">
           <div className="h-14 px-4 flex items-center gap-3">
             <button
-              onClick={() => (mobileHeader!.backTo ? navigate(mobileHeader!.backTo) : navigate(-1))}
-              className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-surface transition-colors"
+              onClick={() => (mobileHeader.backTo ? navigate(mobileHeader.backTo) : navigate(-1))}
+              className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-surface transition-colors"
+              aria-label="返回"
             >
               <ArrowLeft size={20} />
             </button>
-            <span className="text-lg font-bold truncate">{mobileHeader!.title}</span>
+            <span className="text-lg font-bold truncate">{mobileHeader.title}</span>
           </div>
         </header>
-      ) : (
-        <AppHeader />
       )}
+      {!hideHeader && <AppHeader className={mobileHeader ? 'hidden md:block' : undefined} />}
 
       {/* Main content */}
       <main className="flex-1">

@@ -10,11 +10,13 @@ interface TabItem {
 interface AdminTabsProps {
   items: TabItem[]
   currentPath: string
+  /** 额外类名，供布局按断点显示/隐藏 */
+  className?: string
 }
 
-export function AdminTabs({ items, currentPath }: AdminTabsProps) {
+export function AdminTabs({ items, currentPath, className }: AdminTabsProps) {
   return (
-    <div className="flex border-b border-border bg-card overflow-x-auto">
+    <div className={`flex border-b border-border bg-card overflow-x-auto ${className ?? ''}`}>
       {items.map((item) => {
         const isActive = currentPath === item.path
         const Icon = item.icon

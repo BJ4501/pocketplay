@@ -6,7 +6,6 @@ import { appsService, type UploadResult } from '@/services/apps'
 import { settingsService } from '@/services/settings'
 import { queryKeys } from '@/services/queryKeys'
 import { UploadCloud, FilePlus, X, CheckCircle, ArrowLeft } from 'lucide-react'
-import { useResponsive } from '@/hooks/useResponsive'
 import { useToast } from '@/hooks/useToast'
 import { getErrorMessage } from '@/utils/helpers'
 import { formatFileSize, parsePermissions } from '@/utils/format'
@@ -20,7 +19,6 @@ export default function UploadPage() {
   const [dragOver, setDragOver] = useState(false)
   const [result, setResult] = useState<UploadResult | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const { isMobile } = useResponsive()
   const toast = useToast()
   const navigate = useNavigate()
   const location = useLocation()
@@ -195,7 +193,7 @@ export default function UploadPage() {
               e.target.value = '' // 允许再次选择同一文件
             }}
           />
-          <UploadCloud size={isMobile ? 36 : 48} className="text-text-muted" />
+          <UploadCloud className="w-9 h-9 md:w-12 md:h-12 text-text-muted" />
           <p className="text-text-secondary">
             拖拽 APK 文件到此处上传，或<span className="text-primary">点击选择文件</span>
           </p>
