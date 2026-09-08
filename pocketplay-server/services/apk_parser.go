@@ -18,6 +18,7 @@ import (
 	"image"
 	"image/png"
 	"io"
+	"log"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -37,16 +38,19 @@ func SetDebugMode(enabled bool) {
 	debugAXML = enabled
 }
 
-// debugf 输出条件调试日志（仅在 debugAXML=true 时输出）
+// debugf 输出条件调试日志（仅在 debugAXML=true 时输出），统一走标准 log。
 func debugf(format string, args ...interface{}) {
 	if debugAXML {
-		fmt.Printf("[APK-ICON] "+format+"\n", args...)
+		log.Printf("[APK-ICON] "+format, args...)
 	}
 }
 
-// debugfAlways 输出无条件调试日志（始终输出）
+// debugfAlways 历史上无条件输出到 stdout，绕过了 DEBUG_APK 开关，
+// 会让每次上传都往容器日志刷 4-5 行。现改为同样受 DEBUG_APK 控制并走标准 log。
 func debugfAlways(format string, args ...interface{}) {
-	fmt.Printf("[APK-ICON] "+format+"\n", args...)
+	if debugAXML {
+		log.Printf("[APK-ICON] "+format, args...)
+	}
 }
 
 // ApkInfo 存储从 APK 中解析出的应用信息。
