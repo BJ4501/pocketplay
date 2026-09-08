@@ -20,7 +20,6 @@ import (
 	"io"
 	"log"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"github.com/avast/apkparser" // 仅用于解析 resources.arsc 资源表
@@ -37,14 +36,6 @@ func SetDebugMode(enabled bool) {
 
 // debugf 输出条件调试日志（仅在 debugAXML=true 时输出），统一走标准 log。
 func debugf(format string, args ...interface{}) {
-	if debugAXML {
-		log.Printf("[APK-ICON] "+format, args...)
-	}
-}
-
-// debugfAlways 历史上无条件输出到 stdout，绕过了 DEBUG_APK 开关，
-// 会让每次上传都往容器日志刷 4-5 行。现改为同样受 DEBUG_APK 控制并走标准 log。
-func debugfAlways(format string, args ...interface{}) {
 	if debugAXML {
 		log.Printf("[APK-ICON] "+format, args...)
 	}
@@ -74,132 +65,91 @@ type ApkInfo struct {
 //  5. 通过资源表解析应用名称（label 引用）
 //  6. 通过资源表解析应用图标
 func ParseApk(filePath string) (*ApkInfo, error) {
-	debugfAlways("=== ParseApk: %s ===", filepath.Base(filePath))
+	debugf("=== ParseApk: %s ===", filepath.Base(filePath))
 
-	// 打开 APK（实际为 ZIP 压缩包）
+	// 打开 APK（实际为 ZIP 压缩包）。整个解析流程只打开一次 ZIP、
+	// 只解析一次 AXML、只解析一次 resources.arsc。
 	reader, err := zip.OpenReader(filePath)
 	if err != nil {
 		return nil, fmt.Errorf("failed to open APK: %w", err)
 	}
 	defer reader.Close()
 
-	info := &ApkInfo{}
-
 	// 第一步：从 ZIP 中读取 AndroidManifest.xml 的原始字节
-	var manifestData []byte
-	for _, file := range reader.File {
-		if file.Name == "AndroidManifest.xml" {
-			data, err := readZipFile(file)
-			if err != nil {
-				return nil, fmt.Errorf("failed to read manifest: %w", err)
-			}
-			manifestData = data
-			break
-		}
+	manifestData, err := readManifestFromZip(&reader.Reader)
+	if err != nil {
+		return nil, err
 	}
 
-	if manifestData == nil {
-		return nil, fmt.Errorf("AndroidManifest.xml not found in APK")
-	}
-
-	// 第二步：使用自研二进制 XML 解析器提取包名、版本、权限等字段
-	if err := extractManifestInfo(manifestData, info); err != nil {
+	// 第二步：解析成元素树，后续所有字段都从这一份结果里取
+	doc, err := parseAXMLDoc(manifestData)
+	if err != nil {
 		return nil, fmt.Errorf("failed to parse manifest: %w", err)
 	}
 
-	// 第三步：读取并解析 resources.arsc 资源表，用于后续的 label 解析
+	info := &ApkInfo{}
+	if err := fillManifestInfo(doc, info); err != nil {
+		return nil, err
+	}
+
+	// 第三步：读取并解析 resources.arsc 资源表，用于 label 与图标解析
 	var resourceTable *apkparser.ResourceTable
 	for _, file := range reader.File {
 		if file.Name == "resources.arsc" {
 			arscData, arscErr := readZipFile(file)
-			if arscErr == nil {
-				resourceTable, _ = apkparser.ParseResourceTable(bytes.NewReader(arscData))
+			if arscErr != nil {
+				debugf("cannot read resources.arsc: %v", arscErr)
+				break
+			}
+			rt, perr := apkparser.ParseResourceTable(bytes.NewReader(arscData))
+			if perr != nil {
+				debugf("resources.arsc parse FAILED: %v", perr)
+			} else {
+				resourceTable = rt
 			}
 			break
 		}
 	}
 
-	// 第四步：通过资源表解析应用名称（label）
-	// AndroidManifest.xml 中 <application> 的 android:label 通常是资源引用
-	// 如 @string/app_name，需要通过 resources.arsc 解析出真实字符串
-	if resourceTable != nil {
-		rawLabel, labelResID := extractManifestLabelRef(manifestData)
-		if rawLabel != "" {
-			// label 直接写在 manifest 中（硬编码字符串）
-			info.AppName = rawLabel
-			debugfAlways("label resolved directly from manifest: %q", rawLabel)
-		} else if labelResID != 0 {
-			// label 是资源引用，通过资源表解析
-			if label := resolveStringFromArsc(resourceTable, labelResID); label != "" {
-				info.AppName = label
-				debugfAlways("label resolved via resources.arsc: %q", label)
-			}
+	// 第四步：解析应用名称（label）
+	// <application> 的 android:label 通常是 @string/app_name 这样的资源引用，
+	// 需要通过 resources.arsc 解析出真实字符串
+	rawLabel, labelResID := extractLabelRef(doc)
+	if rawLabel != "" {
+		info.AppName = rawLabel
+		debugf("label resolved directly from manifest: %q", rawLabel)
+	} else if labelResID != 0 && resourceTable != nil {
+		if label := resolveStringFromArsc(resourceTable, labelResID); label != "" {
+			info.AppName = label
+			debugf("label resolved via resources.arsc: %q", label)
 		}
 	}
 
 	// 第五步：提取应用图标
-	// 完全自研方案，通过 resources.arsc 解析图标引用，无需外部库回退
-	info.IconData = extractIconFromZip(filePath)
+	info.IconData = extractIcon(&reader.Reader, resourceTable, doc)
 
 	if len(info.IconData) > 0 {
-		debugfAlways("=== ParseApk: icon extracted, %d bytes ===", len(info.IconData))
+		debugf("=== ParseApk: icon extracted, %d bytes ===", len(info.IconData))
 	} else {
-		debugfAlways("=== ParseApk: NO icon found ===")
+		debugf("=== ParseApk: NO icon found ===")
 	}
 
 	return info, nil
 }
 
-// extractIconFromZip 从 APK 中提取最佳图标文件。
+// extractIcon 从已打开的 APK 中提取最佳图标文件。
 //
 // 解析策略（按优先级）：
 //
-//	阶段 1：解析 resources.arsc 资源表
-//	阶段 2：从 manifest 中提取图标的资源 ID
-//	阶段 3：通过资源表将资源 ID 解析为实际 ZIP 中的文件路径（类似 Android OS 的方式）
-//	阶段 4：回退方案——启发式扫描，按文件名和尺寸匹配
-func extractIconFromZip(filePath string) []byte {
-	reader, err := zip.OpenReader(filePath)
-	if err != nil {
-		debugf("cannot open APK: %v", err)
-		return nil
-	}
-	defer reader.Close()
+//	阶段 1：从已解析的 manifest 中取 <application> 的 android:icon 引用
+//	阶段 2：通过资源表将资源 ID 解析为实际 ZIP 中的文件路径（类似 Android OS 的方式）
+//	阶段 3：回退方案——启发式扫描，按文件名和尺寸匹配
+func extractIcon(reader *zip.Reader, resourceTable *apkparser.ResourceTable, doc *axmlDoc) []byte {
+	// --- 阶段 1：从 <application> 元素中提取 android:icon 引用 ---
+	iconHint, iconResID := extractIconRef(doc)
+	debugf("manifest: iconHint=%q iconResID=0x%08X", iconHint, iconResID)
 
-	// --- 阶段 1：解析 resources.arsc 资源表 ---
-	var arscData []byte
-	for _, file := range reader.File {
-		if file.Name == "resources.arsc" {
-			arscData, err = readZipFile(file)
-			if err != nil {
-				debugf("cannot read resources.arsc: %v", err)
-				break
-			}
-			debugf("resources.arsc loaded, %d bytes", len(arscData))
-			break
-		}
-	}
-
-	var resourceTable *apkparser.ResourceTable
-	if arscData != nil {
-		rt, perr := apkparser.ParseResourceTable(bytes.NewReader(arscData))
-		if perr != nil {
-			debugf("resources.arsc parse FAILED: %v", perr)
-		} else {
-			resourceTable = rt
-			debugf("resources.arsc parsed OK")
-		}
-	}
-
-	// --- 阶段 2：从 manifest 的 <application> 元素中提取 android:icon 引用 ---
-	iconHint := ""
-	var iconResID uint32
-	if data, err := readManifestFromZip(reader); err == nil {
-		iconHint, iconResID = extractManifestIconRef(data)
-		debugf("manifest: iconHint=%q iconResID=0x%08X", iconHint, iconResID)
-	}
-
-	// --- 阶段 3：通过 resources.arsc 将资源 ID 解析为实际文件 ---
+	// --- 阶段 2：通过 resources.arsc 将资源 ID 解析为实际文件 ---
 	if resourceTable != nil && iconResID != 0 {
 		if data := resolveIconFromArsc(reader, resourceTable, iconResID); data != nil {
 			debugf("icon resolved via resources.arsc: %d bytes", len(data))
@@ -219,7 +169,7 @@ func extractIconFromZip(filePath string) []byte {
 // 这种方式对标准 APK 和文件名被混淆的 APK 均有效，因为 arsc 存储的是真实路径。
 //
 // 回退策略（阶段 B）：如果阶段 A 失败，通过资源类型 + 键名在 ZIP 中匹配文件。
-func resolveIconFromArsc(reader *zip.ReadCloser, rt *apkparser.ResourceTable, resID uint32) []byte {
+func resolveIconFromArsc(reader *zip.Reader, rt *apkparser.ResourceTable, resID uint32) []byte {
 	// --- 阶段 A：使用 GetIconPng 获取最优图标条目 ---
 	// GetIconPng 返回该资源 ID 下最大（通常是最高分辨率）的 PNG 配置
 	iconEntry, err := rt.GetIconPng(resID)
@@ -274,7 +224,7 @@ func resolveIconFromArsc(reader *zip.ReadCloser, rt *apkparser.ResourceTable, re
 
 // readFileByPath 在 ZIP 中按精确路径查找并读取文件内容。
 // 路径会被规范化处理（转换为正斜杠、去除多余符号）。
-func readFileByPath(reader *zip.ReadCloser, path string) []byte {
+func readFileByPath(reader *zip.Reader, path string) []byte {
 	cleanPath := filepath.ToSlash(filepath.Clean(path))
 	for _, file := range reader.File {
 		if filepath.ToSlash(filepath.Clean(file.Name)) == cleanPath {
@@ -296,7 +246,7 @@ func readFileByPath(reader *zip.ReadCloser, path string) []byte {
 //  2. 文件名基础部分（去掉扩展名和 .9 后缀）需与 resKey 一致
 //  3. 优先选择普通 PNG，其次 .9.png（Nine-Patch）
 //  4. 同类文件中选文件体积最大的（通常分辨率最高）
-func resolveIconByKeyMatch(reader *zip.ReadCloser, resType, resKey string) []byte {
+func resolveIconByKeyMatch(reader *zip.Reader, resType, resKey string) []byte {
 	// iconMatch 描述一个匹配到的图标候选文件
 	type iconMatch struct {
 		file   *zip.File
@@ -439,7 +389,7 @@ func stripNinePatchBorder(data []byte) []byte {
 //	阶段 2：标准 Android 启动图标尺寸（48/72/96/144/192/256/512），选最大
 //	阶段 3：任意正方形图片，选最大
 //	阶段 4：最后手段——选体积最大的文件
-func extractIconFromZipFallback(reader *zip.ReadCloser, iconHint string) []byte {
+func extractIconFromZipFallback(reader *zip.Reader, iconHint string) []byte {
 	debugf("fallback: scanning ZIP, hint=%q", iconHint)
 
 	// Android 标准启动图标尺寸（像素）
@@ -563,7 +513,7 @@ func extractIconFromZipFallback(reader *zip.ReadCloser, iconHint string) []byte 
 }
 
 // readManifestFromZip 从已打开的 ZIP 中读取 AndroidManifest.xml。
-func readManifestFromZip(reader *zip.ReadCloser) ([]byte, error) {
+func readManifestFromZip(reader *zip.Reader) ([]byte, error) {
 	for _, file := range reader.File {
 		if file.Name == "AndroidManifest.xml" {
 			return readZipFile(file)
@@ -572,216 +522,60 @@ func readManifestFromZip(reader *zip.ReadCloser) ([]byte, error) {
 	return nil, fmt.Errorf("AndroidManifest.xml not found")
 }
 
-// extractManifestIconRef 从 AndroidManifest.xml 的 <application> 元素中提取 android:icon 值。
+// extractIconRef 从已解析的 manifest 中取 <application> 的 android:icon。
 //
-// 返回值说明：
-//   - hint: 图标资源名称部分，如 "@mipmap/ic_launcher" 中的 "ic_launcher"，或空
+// 返回值：
+//   - hint:  图标资源名，如 "@mipmap/ic_launcher" 中的 "ic_launcher"，或空
 //   - resID: 图标的资源 ID（如 0x7F0D0001），或 0 表示不是资源引用
-//
-// 解析逻辑：
-//  1. 先检查 rawValue（属性原始字符串值），如 "@mipmap/ic_launcher"
-//  2. 再检查 typedValue 的字符串类型
-//  3. 再检查 typedValue 的引用类型（Resource ID）
-//  4. 最后检查 intHex 类型（某些 APK 的资源 ID 以此形式存储）
-func extractManifestIconRef(data []byte) (hint string, resID uint32) {
-	axml, err := parseAXML(data)
-	if err != nil {
-		debugf("extractManifestIconRef: parse error: %v", err)
+func extractIconRef(doc *axmlDoc) (hint string, resID uint32) {
+	app := doc.manifest().child("application")
+	attr, ok := app.findAttr(attrIDIcon, "icon")
+	if !ok {
+		debugf("extractIconRef: no icon on application element")
 		return "", 0
 	}
 
-	// 遍历 XML 查找 <application> 元素的 icon 属性
-	pos := 0
-	for pos+8 <= len(data) {
-		chunkType := readU32(data, pos)
-		chunkSize := int(readU32(data, pos+4))
-
-		if chunkSize == 0 || pos+chunkSize > len(data) {
-			break
-		}
-
-		// 跳过文档包装 chunk (0x00080003)
-		if chunkType == resXMLType && pos == 0 {
-			pos = 8
-			continue
-		}
-
-		if chunkType == resXMLStartElement {
-			elemNameIdx := int(readU32(data, pos+20))
-			var elemName string
-			if elemNameIdx >= 0 && elemNameIdx < len(axml.strings) {
-				elemName = axml.strings[elemNameIdx]
-			}
-
-			if elemName == "application" {
-				attrStartOff := int(readU16LE(data, pos+24))
-				attrSize := int(readU16LE(data, pos+26))
-				attrCount := int(readU16LE(data, pos+28))
-				attrBase := pos + 16 + attrStartOff
-
-				for i := 0; i < attrCount; i++ {
-					attrPos := attrBase + i*attrSize
-					if attrPos+20 > pos+chunkSize {
-						break
-					}
-					attrNameIdx := int(readU32(data, attrPos+4))
-					rawValue := readU32(data, attrPos+8)
-					dataType := data[attrPos+15]
-					valueData := readU32(data, attrPos+16)
-
-					var attName string
-					if attrNameIdx >= 0 && attrNameIdx < len(axml.strings) {
-						attName = axml.strings[attrNameIdx]
-					}
-
-					if attName == "icon" {
-						// 优先尝试 rawValue（如 "@mipmap/ic_launcher" 的原始字符串表示）
-						if rawValue != nilResStringPoolRef && int(rawValue) < len(axml.strings) {
-							ref := axml.strings[rawValue]
-							debugf("extractManifestIconRef: found icon=%q (rawValue)", ref)
-							if idx := strings.LastIndex(ref, "/"); idx >= 0 {
-								return ref[idx+1:], 0
-							}
-							return ref, 0
-						}
-						// 尝试 typedValue 的字符串类型
-						if dataType == typeString && int(valueData) < len(axml.strings) {
-							ref := axml.strings[valueData]
-							debugf("extractManifestIconRef: found icon=%q (typed string)", ref)
-							if idx := strings.LastIndex(ref, "/"); idx >= 0 {
-								return ref[idx+1:], 0
-							}
-							return ref, 0
-						}
-						// 引用类型——返回资源 ID（如 0x7F0D0001）
-						if dataType == typeReference {
-							debugf("extractManifestIconRef: found icon resource ID 0x%08X (reference)", valueData)
-							return "", valueData
-						}
-						// intHex 类型——某些 APK 以此形式存储资源 ID
-						if dataType == typeIntHex && valueData != 0 {
-							debugf("extractManifestIconRef: found icon resource ID 0x%08X (intHex)", valueData)
-							return "", valueData
-						}
-						debugf("extractManifestIconRef: icon attr dataType=0x%02x valueData=0x%08x rawValue=0x%08x - no hint, no resID",
-							dataType, valueData, rawValue)
-						return "", 0
-					}
-				}
-			}
-		}
-
-		pos += chunkSize
-		if pos%4 != 0 {
-			pos += 4 - pos%4
-		}
+	// 资源引用：直接返回资源 ID，交给 resources.arsc 解析
+	if attr.DataType == typeReference || (attr.DataType == typeIntHex && attr.Data != 0) {
+		debugf("extractIconRef: icon resource ID 0x%08X", attr.Data)
+		return "", attr.Data
 	}
 
-	debugf("extractManifestIconRef: no icon found on application element")
+	// 字符串形式（如 "@mipmap/ic_launcher"），取最后一段作为文件名提示
+	if ref := doc.value(attr); ref != "" {
+		if idx := strings.LastIndex(ref, "/"); idx >= 0 {
+			ref = ref[idx+1:]
+		}
+		debugf("extractIconRef: icon hint=%q", ref)
+		return ref, 0
+	}
 	return "", 0
 }
 
-// extractManifestLabelRef 从 AndroidManifest.xml 的 <application> 元素中提取 android:label 值。
+// extractLabelRef 从已解析的 manifest 中取 <application> 的 android:label。
 //
-// 返回值说明：
-//   - rawLabel: 直接写在 manifest 中的应用名称（非资源引用），如 "My App"，或空
-//   - resID:    label 的资源引用 ID（如 @string/app_name 对应的 0x7F0D0001），或 0
-//
-// 解析逻辑：
-//  1. 先检查 typedValue 的引用类型（如 @string/app_name 对应的 Resource ID）
-//  2. 再检查 rawValue——如果是纯字符串（不以 "@" 开头），直接作为应用名
-//  3. 最后检查 typedValue 的直接字符串类型
-func extractManifestLabelRef(data []byte) (rawLabel string, resID uint32) {
-	axml, err := parseAXML(data)
-	if err != nil {
-		debugf("extractManifestLabelRef: parse error: %v", err)
+// 返回值：
+//   - rawLabel: 直接写在 manifest 里的应用名，或空
+//   - resID:    label 的资源引用 ID（如 @string/app_name），或 0
+func extractLabelRef(doc *axmlDoc) (rawLabel string, resID uint32) {
+	app := doc.manifest().child("application")
+	attr, ok := app.findAttr(attrIDLabel, "label")
+	if !ok {
+		debugf("extractLabelRef: no label on application element")
 		return "", 0
 	}
 
-	pos := 0
-	for pos+8 <= len(data) {
-		chunkType := readU32(data, pos)
-		chunkSize := int(readU32(data, pos+4))
-
-		if chunkSize == 0 || pos+chunkSize > len(data) {
-			break
-		}
-
-		if chunkType == resXMLType && pos == 0 {
-			pos = 8
-			continue
-		}
-
-		if chunkType == resXMLStartElement {
-			elemNameIdx := int(readU32(data, pos+20))
-			var elemName string
-			if elemNameIdx >= 0 && elemNameIdx < len(axml.strings) {
-				elemName = axml.strings[elemNameIdx]
-			}
-
-			if elemName == "application" {
-				attrStartOff := int(readU16LE(data, pos+24))
-				attrSize := int(readU16LE(data, pos+26))
-				attrCount := int(readU16LE(data, pos+28))
-				attrBase := pos + 16 + attrStartOff
-
-				for i := 0; i < attrCount; i++ {
-					attrPos := attrBase + i*attrSize
-					if attrPos+20 > pos+chunkSize {
-						break
-					}
-					attrNameIdx := int(readU32(data, attrPos+4))
-					rawValue := readU32(data, attrPos+8)
-					dataType := data[attrPos+15]
-					valueData := readU32(data, attrPos+16)
-
-					var attName string
-					if attrNameIdx >= 0 && attrNameIdx < len(axml.strings) {
-						attName = axml.strings[attrNameIdx]
-					}
-
-					if attName == "label" {
-						// 优先检查引用类型（如 @string/app_name 对应的资源 ID）
-						if dataType == typeReference || dataType == typeIntHex {
-							if valueData != 0 {
-								debugf("extractManifestLabelRef: found label resource ID 0x%08X (dataType=0x%02x)", valueData, dataType)
-								return "", valueData
-							}
-						}
-
-						// 检查 rawValue——如果是纯字符串（不以 "@" 开头），直接作为应用名
-						if rawValue != nilResStringPoolRef && int(rawValue) < len(axml.strings) {
-							label := axml.strings[rawValue]
-							if !strings.HasPrefix(label, "@") {
-								debugf("extractManifestLabelRef: found label=%q (rawValue)", label)
-								return label, 0
-							}
-							debugf("extractManifestLabelRef: rawValue is reference %q, falling through to typedValue", label)
-						}
-
-						// 检查 typedValue 的直接字符串类型
-						if dataType == typeString {
-							if int(valueData) < len(axml.strings) {
-								label := axml.strings[valueData]
-								debugf("extractManifestLabelRef: found label=%q (typed string)", label)
-								return label, 0
-							}
-						}
-
-						debugf("extractManifestLabelRef: label attr dataType=0x%02x valueData=0x%08x rawValue=0x%08x", dataType, valueData, rawValue)
-						return "", 0
-					}
-				}
-			}
-		}
-
-		pos += chunkSize
-		if pos%4 != 0 {
-			pos += 4 - pos%4
+	if attr.DataType == typeReference || attr.DataType == typeIntHex {
+		if attr.Data != 0 {
+			debugf("extractLabelRef: label resource ID 0x%08X", attr.Data)
+			return "", attr.Data
 		}
 	}
 
-	debugf("extractManifestLabelRef: no label found on application element")
+	label := doc.value(attr)
+	if label != "" && !strings.HasPrefix(label, "@") {
+		return label, 0
+	}
 	return "", 0
 }
 
@@ -817,8 +611,6 @@ func resolveStringFromArsc(rt *apkparser.ResourceTable, resID uint32) string {
 	}
 	return s
 }
-
-const typeReference = 0x01
 
 // =============================================================================
 // 工具函数：图像尺寸读取、ZIP 文件读取
@@ -897,411 +689,76 @@ func readZipFile(f *zip.File) ([]byte, error) {
 }
 
 // =============================================================================
-// Manifest 信息提取（自研二进制 AXML 解析器）
+// Manifest 字段提取（全部基于同一份已解析的元素树）
 // =============================================================================
 
-// extractManifestInfo 从二进制 AndroidManifest.xml 中提取 APK 核心元信息。
-// 包括：包名、版本号/版本名、SDK 版本、权限列表。
-func extractManifestInfo(data []byte, info *ApkInfo) error {
-	info.PackageName = extractPackageName(data)
-	info.VersionCode = extractVersionCode(data)
-	info.VersionName = extractVersionName(data)
-	info.MinSDK = extractMinSDK(data)
-	info.TargetSDK = extractTargetSDK(data)
-	info.Permissions = extractPermissions(data)
-
+// fillManifestInfo 从元素树中提取 APK 核心元信息：包名、版本、SDK 版本、权限。
+// 解析不出来的字段保持零值，由调用方决定是否拒绝该 APK——绝不用假默认值填充。
+func fillManifestInfo(doc *axmlDoc, info *ApkInfo) error {
+	info.PackageName = extractPackageName(doc)
 	if info.PackageName == "" {
 		return fmt.Errorf("could not extract package name")
 	}
 
+	manifest := doc.manifest()
+	if v, ok := doc.attrInt(manifest, attrIDVersionCode, "versionCode"); ok && v > 0 {
+		info.VersionCode = v
+	}
+	info.VersionName = doc.attrString(manifest, attrIDVersionName, "versionName")
+
+	if usesSdk := manifest.child("uses-sdk"); usesSdk != nil {
+		if v, ok := doc.attrInt(usesSdk, attrIDMinSdkVersion, "minSdkVersion"); ok && v > 0 {
+			info.MinSDK = int(v)
+		}
+		if v, ok := doc.attrInt(usesSdk, attrIDTargetSdkVerson, "targetSdkVersion"); ok && v > 0 {
+			info.TargetSDK = int(v)
+		}
+	}
+
+	info.Permissions = extractPermissions(doc)
 	return nil
 }
 
-// =============================================================================
-// 二进制 AXML 解析底层：chunk 类型、字符串池、元素属性
-//
-// AXML（Android Binary XML）由多个 chunk 组成，每个 chunk 有类型标识和大小头。
-//
-// 常见 chunk 类型：
-//
-//	0x00080003 - RES_XML_TYPE：文档包装 chunk
-//	0x00080180 - RES_XML_RESOURCE_MAP：资源 ID 映射
-//	0x001C0001 - RES_STRING_POOL_TYPE：字符串池
-//	0x00100100 - RES_XML_START_NAMESPACE：命名空间开始
-//	0x00100101 - RES_XML_END_NAMESPACE：命名空间结束
-//	0x00100102 - RES_XML_START_ELEMENT：元素开始
-//	0x00100103 - RES_XML_END_ELEMENT：元素结束
-//	0x00100104 - RES_XML_CDATA：文本节点
-//
-// =============================================================================
-const (
-	resXMLType         = 0x00080003 // 文档包装 chunk
-	resStringPoolType  = 0x001C0001 // 字符串池 chunk
-	resXMLStartElement = 0x00100102 // XML 元素开始 chunk
-
-	// TypedValue 数据类型常量（参照 Android ResourceTypes.h）
-	typeNull    = 0x00 // null
-	typeString  = 0x03 // 字符串
-	typeIntDec  = 0x10 // 十进制整数
-	typeIntHex  = 0x11 // 十六进制整数
-	typeIntBool = 0x12 // 布尔值
-
-	// nilResStringPoolRef 是字符串池中 "无原始字符串值" 的哨兵值
-	nilResStringPoolRef = 0xFFFFFFFF
-)
-
-// parsedAXML 存储解析后的 AXML 关键数据。
-type parsedAXML struct {
-	strings    []string // 字符串池中的所有字符串
-	poolOffset int      // 字符串池在整个数据中的偏移量
-}
-
-// readU32 从字节切片中以小端序读取 uint32 值。
-func readU32(data []byte, offset int) uint32 {
-	if offset+4 > len(data) {
-		return 0
-	}
-	return uint32(data[offset]) |
-		uint32(data[offset+1])<<8 |
-		uint32(data[offset+2])<<16 |
-		uint32(data[offset+3])<<24
-}
-
-// readU16LE 从字节切片中以小端序读取 uint16 值。
-func readU16LE(data []byte, offset int) uint16 {
-	if offset+2 > len(data) {
-		return 0
-	}
-	return uint16(data[offset]) | uint16(data[offset+1])<<8
-}
-
-// parseAXML 解析二进制 AXML 数据，提取字符串池。
-// 字符串池是 AXML 的核心——XML 中所有元素名、属性名、属性值都通过索引引用池中的字符串。
-func parseAXML(data []byte) (*parsedAXML, error) {
-	if len(data) < 8 {
-		return nil, fmt.Errorf("AXML data too short")
-	}
-
-	result := &parsedAXML{}
-
-	// 查找字符串池 chunk——可能位于文档包装 chunk 内部的偏移 8 处
-	pos := 0
-	for pos+8 <= len(data) {
-		chunkType := readU32(data, pos)
-		chunkSize := int(readU32(data, pos+4))
-
-		if chunkSize == 0 || pos+chunkSize > len(data) {
-			break
-		}
-
-		// 位置 0 的 RES_XML_TYPE 是文档包装 chunk，跳过其头部进入内部
-		if chunkType == resXMLType && pos == 0 {
-			pos = 8
-			continue
-		}
-
-		// 找到字符串池 chunk
-		if chunkType == resStringPoolType {
-			poolStrs, err := parseStringPool(data[pos : pos+chunkSize])
-			if err != nil {
-				return nil, fmt.Errorf("failed to parse string pool: %w", err)
-			}
-			result.strings = poolStrs
-			result.poolOffset = pos
-			break
-		}
-
-		pos += chunkSize
-		// chunk 必须 4 字节对齐
-		if pos%4 != 0 {
-			pos += 4 - pos%4
-		}
-	}
-
-	if len(result.strings) == 0 {
-		return nil, fmt.Errorf("no string pool found in AXML")
-	}
-
-	return result, nil
-}
-
-// parseStringPool 解析字符串池 chunk。
-//
-// 字符串池 chunk 布局（chunk header 之后）：
-//
-//	+8:  stringCount  (uint32) — 字符串数量
-//	+12: styleCount   (uint32) — 样式数量
-//	+16: flags        (uint32) — bit 8=1 表示 UTF-8 编码，否则 UTF-16LE
-//	+20: stringsStart (uint32) — 字符串数据区相对于 chunk 起始的偏移
-//	+24: stylesStart  (uint32) — 样式数据区相对于 chunk 起始的偏移
-//	之后是 stringCount 个 uint32 偏移数组
-//	再之后是实际的字符串数据
-func parseStringPool(data []byte) ([]string, error) {
-	if len(data) < 28 {
-		return nil, fmt.Errorf("string pool chunk too short")
-	}
-
-	chunkSize := int(readU32(data, 4))
-	if chunkSize > len(data) {
-		chunkSize = len(data)
-	}
-
-	pos := 8
-	stringCount := readU32(data, pos) // 字符串数量
-	pos += 4
-	styleCount := readU32(data, pos) // 样式数量
-	pos += 4
-	flags := readU32(data, pos) // 编码标志
-	pos += 4
-	stringsStart := readU32(data, pos) // 字符串数据起始偏移
-	pos += 4
-	stylesStart := readU32(data, pos) // 样式数据起始偏移
-	_ = stylesStart
-	pos += 4
-
-	// bit 8 为 1 表示 UTF-8 编码，否则为 UTF-16LE
-	isUTF8 := (flags & (1 << 8)) != 0
-
-	// 读取字符串偏移数组（每个 uint32 指向一个字符串在数据区的位置）
-	offsets := make([]uint32, stringCount)
-	for i := uint32(0); i < stringCount; i++ {
-		if pos+4 > len(data) {
-			break
-		}
-		offsets[i] = readU32(data, pos)
-		pos += 4
-	}
-
-	// 跳过样式偏移（如存在）
-	if styleCount > 0 {
-		pos += int(styleCount) * 4
-	}
-
-	// 读取每个字符串——偏移量相对于 stringsStart
-	base := int(stringsStart)
-	strList := make([]string, stringCount)
-	for i := uint32(0); i < stringCount; i++ {
-		strOffset := base + int(offsets[i])
-		if strOffset < 0 || strOffset >= len(data) {
-			continue
-		}
-
-		if isUTF8 {
-			// UTF-8 编码字符串：前缀为 1 或 2 字节长度
-			if strOffset >= len(data) {
-				continue
-			}
-			b0 := data[strOffset]
-			var strStart int
-			var byteLen int
-			if b0&0x80 == 0 {
-				// 单字节长度（高位为 0，字节数 <= 127）
-				byteLen = int(b0)
-				strStart = strOffset + 1
-			} else {
-				// 双字节长度（高位为 1，紧接着一个字节组成 15 位长度）
-				if strOffset+1 >= len(data) {
-					continue
-				}
-				b1 := data[strOffset+1]
-				byteLen = int(b0&0x7F)<<8 | int(b1)
-				strStart = strOffset + 2
-			}
-
-			if byteLen == 0 {
-				strList[i] = ""
-				continue
-			}
-			strEnd := strStart + byteLen
-			if strEnd > len(data) {
-				strEnd = len(data)
-			}
-			s := string(data[strStart:strEnd])
-			s = strings.TrimRight(s, "\x00") // 去除尾部 null 字符
-			strList[i] = s
-		} else {
-			// UTF-16LE 编码字符串
-			if strOffset+2 > len(data) {
-				continue
-			}
-			charCount := int(readU16LE(data, strOffset)) // 字符数（非字节数）
-			strStart := strOffset + 2
-			byteCount := charCount * 2 // 每个字符 2 字节
-			strEnd := strStart + byteCount
-			if strEnd > len(data) {
-				strEnd = len(data)
-			}
-			s := decodeUTF16LE(data[strStart:strEnd])
-			strList[i] = s
-		}
-	}
-
-	return strList, nil
-}
-
-// extractManifestAttribute 遍历 AXML 中的所有 XML 元素，查找指定属性名的值。
-//
-// ResXMLTreeElement（StartElement）chunk 布局（8 字节 ResChunkHeader 之后）：
-//
-//	ResXMLTreeNode (8 字节):
-//	  +8:  lineNum (uint32)    行号
-//	  +12: comment (uint32)    注释索引
-//	ResXMLTreeAttrExt (20 字节):
-//	  +16: ns (uint32)         命名空间索引
-//	  +20: name (uint32)       元素名索引
-//	  +24: attrStart (uint16)  属性数组起始偏移（相对于 +16）
-//	  +26: attrSize (uint16)   每个属性的大小（通常 20 字节）
-//	  +28: attrCount (uint16)  属性数量
-//	  +30: idAttr (uint16)     id 属性索引
-//	  +32: classAttr (uint16)  class 属性索引
-//	  +34: styleAttr (uint16)  style 属性索引
-//	属性数组起始位置: pos + 16 + attrStart（通常是 pos+36）
-//
-// 每个 ResXMLTreeAttribute (20 字节):
-//
-//	+0:  ns (uint32)              命名空间索引
-//	+4:  name (uint32)            属性名索引
-//	+8:  rawValue (uint32)        原始字符串值索引（~0 表示无）
-//	+12: typedValue.Size (uint16) 固定为 8
-//	+14: typedValue.Reserved0 (uint8) 固定为 0
-//	+15: typedValue.DataType (uint8)  — 0x03=字符串, 0x10=十进制, 0x11=十六进制, 0x12=布尔
-//	+16: typedValue.Data (uint32)    类型化数据值
-func extractManifestAttribute(axml *parsedAXML, data []byte, attrName string) string {
-	pos := 0
-	for pos+8 <= len(data) {
-		chunkType := readU32(data, pos)
-		chunkSize := int(readU32(data, pos+4))
-
-		if chunkSize == 0 || pos+chunkSize > len(data) {
-			break
-		}
-
-		// 跳过位置 0 的文档包装 chunk
-		if chunkType == resXMLType && pos == 0 {
-			pos = 8
-			continue
-		}
-
-		if chunkType == resXMLStartElement {
-			attrStartOff := int(readU16LE(data, pos+24))
-			attrSize := int(readU16LE(data, pos+26))
-			attrCount := int(readU16LE(data, pos+28))
-
-			// 属性数组在 chunk 内的绝对起始位置
-			attrBase := pos + 16 + attrStartOff
-
-			for i := 0; i < attrCount; i++ {
-				attrPos := attrBase + i*attrSize
-				if attrPos+20 > pos+chunkSize {
-					break
-				}
-
-				attrNameIdx := int(readU32(data, attrPos+4))
-				rawValue := readU32(data, attrPos+8)
-				dataType := data[attrPos+15]
-				valueData := readU32(data, attrPos+16)
-
-				var attName string
-				if attrNameIdx >= 0 && attrNameIdx < len(axml.strings) {
-					attName = axml.strings[attrNameIdx]
-				}
-
-				if attName == attrName {
-					// 优先使用 rawValue（属性的原始字符串表示）
-					if rawValue != nilResStringPoolRef && int(rawValue) < len(axml.strings) {
-						return axml.strings[rawValue]
-					}
-
-					// 否则根据 typedValue 的类型解释值
-					switch dataType {
-					case typeString:
-						if int(valueData) < len(axml.strings) {
-							return axml.strings[valueData]
-						}
-					case typeIntDec, typeIntHex:
-						return fmt.Sprintf("%d", int32(valueData))
-					case typeIntBool:
-						if valueData != 0 {
-							return "true"
-						}
-						return "false"
-					default:
-						// 回退：尝试将 valueData 作为字符串池索引
-						if int(valueData) < len(axml.strings) {
-							return axml.strings[valueData]
-						}
-						return fmt.Sprintf("%d", int32(valueData))
-					}
-				}
-			}
-		}
-
-		pos += chunkSize
-		if pos%4 != 0 {
-			pos += 4 - pos%4
-		}
-	}
-
-	return ""
-}
-
-// decodeUTF16LE 将 UTF-16LE 编码的字节切片解码为 Go 字符串。
-// 遇到 null 字符（\x00\x00）时停止。
-func decodeUTF16LE(data []byte) string {
-	if len(data) < 2 {
-		return ""
-	}
-	runes := make([]rune, 0, len(data)/2)
-	for i := 0; i+1 < len(data); i += 2 {
-		r := rune(readU16LE(data, i))
-		if r == 0 {
-			break
-		}
-		runes = append(runes, r)
-	}
-	return string(runes)
-}
-
-// =============================================================================
-// 具体字段提取函数
-// =============================================================================
-
-// extractPackageName 提取应用包名。
-// 优先从 manifest 的 package 属性获取，失败时从字符串池启发式匹配。
-func extractPackageName(data []byte) string {
-	axml, err := parseAXML(data)
-	if err != nil {
-		return ""
-	}
-	// 主策略：从 manifest 元素的 package 属性获取
-	if pkg := extractManifestAttribute(axml, data, "package"); pkg != "" {
+// extractPackageName 提取应用包名：优先 <manifest package="...">，
+// 失败时在字符串池中按包名特征启发式匹配（应对属性名被混淆的 APK）。
+func extractPackageName(doc *axmlDoc) string {
+	if pkg := doc.attrString(doc.manifest(), 0, "package"); pkg != "" {
 		return pkg
 	}
-	// 回退策略：扫描字符串池，匹配包名格式（如 com.example.app）
-	// 要求：包含 "."、长度 > 5、不以 "android." 开头、至少 3 段、每段由字母数字组成
-	for _, s := range axml.strings {
-		if strings.Contains(s, ".") && len(s) > 5 && !strings.HasPrefix(s, "android.") {
-			parts := strings.Split(s, ".")
-			if len(parts) < 3 {
-				continue
+
+	// 回退：包含 "."、长度 > 5、不以 "android." 开头、至少 3 段、每段非纯数字
+	for _, s := range doc.strings {
+		if !strings.Contains(s, ".") || len(s) <= 5 || strings.HasPrefix(s, "android.") {
+			continue
+		}
+		parts := strings.Split(s, ".")
+		if len(parts) < 3 {
+			continue
+		}
+		valid := true
+		for _, part := range parts {
+			if len(part) == 0 || !isAlphaNumeric(part) || isAllDigits(part) {
+				valid = false
+				break
 			}
-			valid := true
-			for _, p := range parts {
-				if len(p) == 0 || !isAlphaNumeric(p) {
-					valid = false
-					break
-				}
-				if isAllDigits(p) { // 纯数字段不合法
-					valid = false
-					break
-				}
-			}
-			if valid {
-				return s
-			}
+		}
+		if valid {
+			return s
 		}
 	}
 	return ""
+}
+
+// extractPermissions 从字符串池中提取所有 android.permission.* 权限声明，
+// 返回去掉 "android.permission." 前缀的权限名称列表。
+func extractPermissions(doc *axmlDoc) []string {
+	perms := []string{}
+	for _, s := range doc.strings {
+		if strings.HasPrefix(s, "android.permission.") {
+			perms = append(perms, strings.TrimPrefix(s, "android.permission."))
+		}
+	}
+	return perms
 }
 
 // isAllDigits 判断字符串是否全为数字。
@@ -1322,76 +779,4 @@ func isAlphaNumeric(s string) bool {
 		}
 	}
 	return true
-}
-
-// extractVersionCode 提取版本号（整数）。解析失败返回 0（零值），
-// 不再伪造默认值——由 handler 层拒绝 versionCode==0 的上传，避免解析失败的包以假值入库。
-func extractVersionCode(data []byte) int64 {
-	axml, _ := parseAXML(data)
-	if axml == nil {
-		return 0
-	}
-	if vc := extractManifestAttribute(axml, data, "versionCode"); vc != "" {
-		if v, err := strconv.ParseInt(vc, 10, 64); err == nil {
-			return v
-		}
-	}
-	return 0
-}
-
-// extractVersionName 提取版本名称（字符串）。解析失败返回空字符串（零值），不再伪造 "1.0"。
-func extractVersionName(data []byte) string {
-	axml, _ := parseAXML(data)
-	if axml == nil {
-		return ""
-	}
-	if vn := extractManifestAttribute(axml, data, "versionName"); vn != "" {
-		return vn
-	}
-	return ""
-}
-
-// extractMinSDK 提取最低 SDK 版本号。解析失败返回 0（零值），不再伪造 21。
-func extractMinSDK(data []byte) int {
-	axml, _ := parseAXML(data)
-	if axml == nil {
-		return 0
-	}
-	if ms := extractManifestAttribute(axml, data, "minSdkVersion"); ms != "" {
-		if v, err := strconv.Atoi(ms); err == nil {
-			return v
-		}
-	}
-	return 0
-}
-
-// extractTargetSDK 提取目标 SDK 版本号。解析失败返回 0（零值），不再伪造 33。
-func extractTargetSDK(data []byte) int {
-	axml, _ := parseAXML(data)
-	if axml == nil {
-		return 0
-	}
-	if ts := extractManifestAttribute(axml, data, "targetSdkVersion"); ts != "" {
-		if v, err := strconv.Atoi(ts); err == nil {
-			return v
-		}
-	}
-	return 0
-}
-
-// extractPermissions 从字符串池中提取所有 android.permission.* 权限声明。
-// 返回去掉 "android.permission." 前缀的权限名称列表。
-func extractPermissions(data []byte) []string {
-	axml, _ := parseAXML(data)
-	if axml == nil {
-		return nil
-	}
-	perms := []string{}
-	for _, s := range axml.strings {
-		if strings.HasPrefix(s, "android.permission.") {
-			perm := strings.TrimPrefix(s, "android.permission.")
-			perms = append(perms, perm)
-		}
-	}
-	return perms
 }
