@@ -22,7 +22,13 @@ RUN apk add --no-cache ca-certificates tzdata wget
 WORKDIR /app
 COPY --from=backend-builder /app/pocketplay-server/pocketplay-server .
 COPY --from=backend-builder /app/pocketplay-server/dist ./dist
-RUN mkdir -p data/uploads/apk data/uploads/icons
+
+# 以非 root 用户运行，降低容器逃逸放大面并避免挂载卷时宿主机权限混乱。
+# chown 需在声明 VOLUME 之前完成，命名卷首次创建时才会继承 app 的属主。
+RUN addgroup -S app && adduser -S -G app app \
+  && mkdir -p data/uploads/apk data/uploads/icons \
+  && chown -R app:app /app
+USER app
 
 EXPOSE 8080
 ENV PORT=8080
