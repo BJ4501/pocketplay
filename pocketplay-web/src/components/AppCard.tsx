@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import type { AppInfo } from '@/types/app'
 import { appsService } from '@/services/apps'
+import { triggerDownload } from '@/utils/download'
 import { Download } from 'lucide-react'
 
 interface AppCardProps {
@@ -17,7 +18,7 @@ export function AppCard({ app }: AppCardProps) {
     e.preventDefault()
     e.stopPropagation()
     if (displayVer) {
-      window.open(appsService.getDownloadUrl(displayVer.id), '_blank')
+      triggerDownload(appsService.getDownloadUrl(displayVer.id))
     }
   }
 

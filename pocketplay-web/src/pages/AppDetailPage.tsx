@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom'
 import { appsService } from '@/services/apps'
 import { MainLayout } from '@/layouts/MainLayout'
 import { useResponsive } from '@/hooks/useResponsive'
+import { triggerDownload } from '@/utils/download'
 import { formatFileSize, formatDate, parsePermissions } from '@/utils/format'
 import type { AppInfo } from '@/types/app'
 import { ArrowLeft, Download, CheckCircle } from 'lucide-react'
@@ -33,7 +34,7 @@ export default function AppDetailPage() {
   }
 
   const handleDownload = (versionId: number) => {
-    window.open(appsService.getDownloadUrl(versionId), '_blank')
+    triggerDownload(appsService.getDownloadUrl(versionId))
   }
 
   if (loading) {
