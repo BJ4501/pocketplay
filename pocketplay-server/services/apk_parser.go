@@ -869,14 +869,27 @@ func getImageDimensions(data []byte, filename string) (int, int) {
 	return 0, 0
 }
 
-// readZipFile 读取 ZIP 中单个文件的全部内容。
+// maxZipEntrySize 限制单个 ZIP 条目解压后的最大读取字节数（64 MiB），
+// 防御 zip bomb：恶意 APK 可放一个压缩率极高的 AndroidManifest.xml / resources.arsc，
+// 解压后达数 GB 直接 OOM。AndroidManifest 与资源表远小于此上限。
+const maxZipEntrySize = 64 << 20
+
+// readZipFile 读取 ZIP 中单个文件的全部内容（带解压后大小上限）。
 func readZipFile(f *zip.File) ([]byte, error) {
 	rc, err := f.Open()
 	if err != nil {
 		return nil, err
 	}
 	defer rc.Close()
-	return io.ReadAll(rc)
+	// 多读 1 字节用于判断是否超限
+	data, err := io.ReadAll(io.LimitReader(rc, maxZipEntrySize+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > maxZipEntrySize {
+		return nil, fmt.Errorf("zip entry %q exceeds size limit (%d bytes)", f.Name, maxZipEntrySize)
+	}
+	return data, nil
 }
 
 // =============================================================================
@@ -1303,58 +1316,59 @@ func isAlphaNumeric(s string) bool {
 	return true
 }
 
-// extractVersionCode 提取版本号（整数），默认返回 1。
+// extractVersionCode 提取版本号（整数）。解析失败返回 0（零值），
+// 不再伪造默认值——由 handler 层拒绝 versionCode==0 的上传，避免解析失败的包以假值入库。
 func extractVersionCode(data []byte) int64 {
 	axml, _ := parseAXML(data)
 	if axml == nil {
-		return 1
+		return 0
 	}
 	if vc := extractManifestAttribute(axml, data, "versionCode"); vc != "" {
 		if v, err := strconv.ParseInt(vc, 10, 64); err == nil {
 			return v
 		}
 	}
-	return 1
+	return 0
 }
 
-// extractVersionName 提取版本名称（字符串），默认返回 "1.0"。
+// extractVersionName 提取版本名称（字符串）。解析失败返回空字符串（零值），不再伪造 "1.0"。
 func extractVersionName(data []byte) string {
 	axml, _ := parseAXML(data)
 	if axml == nil {
-		return "1.0"
+		return ""
 	}
 	if vn := extractManifestAttribute(axml, data, "versionName"); vn != "" {
 		return vn
 	}
-	return "1.0"
+	return ""
 }
 
-// extractMinSDK 提取最低 SDK 版本号，默认返回 21（Android 5.0）。
+// extractMinSDK 提取最低 SDK 版本号。解析失败返回 0（零值），不再伪造 21。
 func extractMinSDK(data []byte) int {
 	axml, _ := parseAXML(data)
 	if axml == nil {
-		return 21
+		return 0
 	}
 	if ms := extractManifestAttribute(axml, data, "minSdkVersion"); ms != "" {
 		if v, err := strconv.Atoi(ms); err == nil {
 			return v
 		}
 	}
-	return 21
+	return 0
 }
 
-// extractTargetSDK 提取目标 SDK 版本号，默认返回 33（Android 13）。
+// extractTargetSDK 提取目标 SDK 版本号。解析失败返回 0（零值），不再伪造 33。
 func extractTargetSDK(data []byte) int {
 	axml, _ := parseAXML(data)
 	if axml == nil {
-		return 33
+		return 0
 	}
 	if ts := extractManifestAttribute(axml, data, "targetSdkVersion"); ts != "" {
 		if v, err := strconv.Atoi(ts); err == nil {
 			return v
 		}
 	}
-	return 33
+	return 0
 }
 
 // extractPermissions 从字符串池中提取所有 android.permission.* 权限声明。

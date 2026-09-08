@@ -195,6 +195,18 @@ func (h *AppsHandler) UploadApk(c *gin.Context) {
 		utils.BadRequest(c, "无法提取APK包名，文件可能不是合法的APK")
 		return
 	}
+	// versionCode 解析失败会返回 0（不再伪造默认值）。拒绝入库，避免假值污染
+	// 版本唯一性判断（多个解析失败的包都会是 0）。
+	if apkInfo.VersionCode <= 0 {
+		os.Remove(tempPath)
+		utils.BadRequest(c, "无法解析APK版本号（versionCode），文件可能已加固或损坏")
+		return
+	}
+	if apkInfo.VersionName == "" {
+		os.Remove(tempPath)
+		utils.BadRequest(c, "无法解析APK版本名（versionName），文件可能已加固或损坏")
+		return
+	}
 
 	// === 安全校验：包名 / 版本名格式 ===
 	// 防止攻击者通过精心构造的 APK 让 packageName / versionName 包含路径穿越字符
