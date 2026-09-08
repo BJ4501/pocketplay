@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { useNavigate, useLocation, Navigate } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { MainLayout } from '@/layouts/MainLayout'
 import { User, Lock, AlertCircle } from 'lucide-react'
@@ -16,11 +16,10 @@ export default function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
 
-  // Redirect if already logged in
+  // Redirect if already logged in（渲染期用 Navigate，避免在渲染中调用 navigate）
   if (user) {
     const from = (location.state as any)?.from?.pathname || '/'
-    navigate(from, { replace: true })
-    return null
+    return <Navigate to={from} replace />
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
