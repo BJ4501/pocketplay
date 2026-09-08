@@ -62,7 +62,7 @@ pocketplay-server/
 
 | 功能 | 说明 |
 |------|------|
-| 应用列表 | GET `/api/apps`，支持搜索（search）、分类过滤（category）、分页 |
+| 应用列表 | GET `/api/apps`，支持搜索（search）、分类过滤（category）、分页；每个应用只返回 `version_count` 与展示用的 `display_version`（id/version_name/version_code/file_size），不返回完整版本列表 |
 | 应用详情 | GET `/api/apps/:id`，返回应用及所有版本信息 |
 | 分类列表 | GET `/api/apps/categories`，返回所有已有分类 |
 | APK 下载 | GET `/api/download/:id`，按版本 ID 下载 APK，自动计数 |

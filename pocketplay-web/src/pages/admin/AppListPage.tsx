@@ -6,13 +6,13 @@ import { Pagination } from "@/components/Pagination";
 import { Spinner } from "@/components/Spinner";
 import { AppIcon } from "@/components/AppIcon";
 import { appsService } from "@/services/apps";
-import type { AppInfo } from "@/types/app";
+import type { AppSummary } from "@/types/app";
 import { Plus, Pencil, Layers, Trash2 } from "lucide-react";
 
 const PAGE_SIZE = 20;
 
 export default function AppListPage() {
-  const [apps, setApps] = useState<AppInfo[]>([]);
+  const [apps, setApps] = useState<AppSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -37,7 +37,7 @@ export default function AppListPage() {
     }
   };
 
-  const handleDelete = async (app: AppInfo) => {
+  const handleDelete = async (app: AppSummary) => {
     if (!confirm(`确定删除「${app.name}」及其所有版本？此操作不可撤销。`))
       return;
     try {
@@ -92,7 +92,7 @@ export default function AppListPage() {
                   <span className="px-1.5 py-0.5 bg-surface rounded text-[11px]">
                     {app.category}
                   </span>
-                  <span>{app.versions?.length || 0}个版本</span>
+                  <span>{app.version_count}个版本</span>
                 </div>
                 <div className="flex gap-2">
                   <button
@@ -197,9 +197,7 @@ export default function AppListPage() {
                       {app.category}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-center">
-                    {app.versions?.length || 0}
-                  </td>
+                  <td className="px-4 py-3 text-center">{app.version_count}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-1">
                       <Link

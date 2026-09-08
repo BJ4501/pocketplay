@@ -1,19 +1,17 @@
 import { Link } from 'react-router-dom'
-import type { AppInfo } from '@/types/app'
+import type { AppSummary } from '@/types/app'
 import { appsService } from '@/services/apps'
 import { triggerDownload } from '@/utils/download'
 import { AppIcon } from '@/components/AppIcon'
 import { Download } from 'lucide-react'
 
 interface AppCardProps {
-  app: AppInfo
+  app: AppSummary
 }
 
 export function AppCard({ app }: AppCardProps) {
-  const latestVersion = app.versions?.[0]
-  const defaultVersion = app.versions?.find((v) => v.id === app.default_version_id)
-  const displayVer = defaultVersion || latestVersion
-  const versionCount = app.versions?.length || 0
+  const displayVer = app.display_version
+  const versionCount = app.version_count
 
   const handleDownload = (e: React.MouseEvent) => {
     e.preventDefault()

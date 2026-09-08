@@ -2,10 +2,10 @@ import { useResponsive } from '@/hooks/useResponsive'
 import { AppCard } from '@/components/AppCard'
 import { AppListItem } from '@/components/AppListItem'
 import { Spinner } from '@/components/Spinner'
-import type { AppInfo } from '@/types/app'
+import type { AppSummary } from '@/types/app'
 
 interface AppGridProps {
-  apps: AppInfo[]
+  apps: AppSummary[]
   loading?: boolean
   error?: string | null
   onRetry?: () => void

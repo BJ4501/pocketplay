@@ -1,5 +1,5 @@
 import api from './api'
-import type { AppInfo, AppVersion, PaginatedResponse } from '@/types/app'
+import type { AppInfo, AppSummary, AppVersion, PaginatedResponse } from '@/types/app'
 
 // 给 <img>/下载等原生请求的 URL 附加 token（这些请求无法设置 Authorization 头）。
 // 仅在非 public 模式下附加：公开模式 GET 本就放行，附加 token 只会让每个 <img>
@@ -13,7 +13,7 @@ function withToken(url: string): string {
 
 export const appsService = {
   list(params?: { search?: string; category?: string; page?: number; page_size?: number }) {
-    return api.get<{ code: number; data: PaginatedResponse<AppInfo> }>('/apps', { params })
+    return api.get<{ code: number; data: PaginatedResponse<AppSummary> }>('/apps', { params })
   },
 
   getById(id: number) {

@@ -1,4 +1,4 @@
-export interface AppInfo {
+export interface AppBase {
   id: number
   package_name: string
   name: string
@@ -6,9 +6,28 @@ export interface AppInfo {
   category: string
   icon_path: string
   default_version_id: number | null
-  versions: AppVersion[]
   created_at: string
   updated_at: string
+}
+
+/** 详情接口（GET /apps/:id、上传响应）返回的完整应用，含全部版本 */
+export interface AppInfo extends AppBase {
+  versions: AppVersion[]
+}
+
+/** 列表接口（GET /apps）返回的精简应用：只带版本数量与展示用版本 */
+export interface AppSummary extends AppBase {
+  version_count: number
+  display_version: AppVersionBrief | null
+}
+
+/** 列表接口里的精简版本信息 */
+export interface AppVersionBrief {
+  id: number
+  app_id: number
+  version_name: string
+  version_code: number
+  file_size: number
 }
 
 export interface AppVersion {

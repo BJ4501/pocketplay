@@ -55,7 +55,25 @@ func lockPackageUpload(pkg string) func() {
 // 应用浏览 Handler
 // =============================================================================
 
-// ListApps returns all apps with their latest version info
+// versionBrief 是列表接口返回的精简版本信息，只含列表页真正会用到的字段。
+type versionBrief struct {
+	ID          uint   `json:"id"`
+	AppID       uint   `json:"app_id"`
+	VersionName string `json:"version_name"`
+	VersionCode int64  `json:"version_code"`
+	FileSize    int64  `json:"file_size"`
+}
+
+// appSummary 是列表接口的返回元素：应用字段 + 版本数量 + 展示用版本。
+// 列表页只需要默认版本（缺失时取 versionCode 最大的版本）的名称和体积，
+// 返回全部版本（含 permissions、change_log 长文本）会明显浪费带宽与内存。
+type appSummary struct {
+	models.App
+	VersionCount   int           `json:"version_count"`
+	DisplayVersion *versionBrief `json:"display_version"`
+}
+
+// ListApps returns a page of apps with only the version info the list view needs
 func (h *AppsHandler) ListApps(c *gin.Context) {
 	search := c.Query("search")
 	category := c.Query("category")
@@ -74,12 +92,7 @@ func (h *AppsHandler) ListApps(c *gin.Context) {
 	}
 
 	var apps []models.App
-	query := database.DB.Model(&models.App{}).
-		Preload("Versions", func(db *gorm.DB) *gorm.DB {
-			// 按 versionCode 倒序，让前端把 versions[0] 当"最新版"，
-			// 补传旧版本时不会因 created_at 更晚而排到最前
-			return db.Order("version_code desc")
-		})
+	query := database.DB.Model(&models.App{})
 
 	if search != "" {
 		// 转义 LIKE 通配符，避免用户搜 "100%" 匹配到所有记录
@@ -101,12 +114,65 @@ func (h *AppsHandler) ListApps(c *gin.Context) {
 		return
 	}
 
+	summaries, err := summarizeApps(apps)
+	if err != nil {
+		utils.InternalError(c, "获取版本信息失败")
+		return
+	}
+
 	utils.Success(c, gin.H{
-		"apps":      apps,
+		"apps":      summaries,
 		"total":     total,
 		"page":      page,
 		"page_size": pageSize,
 	})
+}
+
+// summarizeApps 为一页应用补上版本数量与展示版本。
+// 只查询精简列（不含 permissions / change_log），一次查询覆盖整页应用。
+func summarizeApps(apps []models.App) ([]appSummary, error) {
+	summaries := make([]appSummary, len(apps))
+	for i, app := range apps {
+		summaries[i] = appSummary{App: app}
+	}
+	if len(apps) == 0 {
+		return summaries, nil
+	}
+
+	ids := make([]uint, 0, len(apps))
+	for _, app := range apps {
+		ids = append(ids, app.ID)
+	}
+
+	var briefs []versionBrief
+	if err := database.DB.Model(&models.AppVersion{}).
+		Select("id", "app_id", "version_name", "version_code", "file_size").
+		Where("app_id IN ?", ids).
+		Order("version_code desc").
+		Scan(&briefs).Error; err != nil {
+		return nil, err
+	}
+
+	byApp := make(map[uint][]versionBrief, len(apps))
+	for _, b := range briefs {
+		byApp[b.AppID] = append(byApp[b.AppID], b)
+	}
+
+	for i := range summaries {
+		list := byApp[summaries[i].ID]
+		summaries[i].VersionCount = len(list)
+		for j := range list {
+			// 优先默认版本，缺失时用 versionCode 最大的（已按倒序排列）
+			if summaries[i].DefaultVerID != nil && list[j].ID == *summaries[i].DefaultVerID {
+				summaries[i].DisplayVersion = &list[j]
+				break
+			}
+			if summaries[i].DisplayVersion == nil {
+				summaries[i].DisplayVersion = &list[j]
+			}
+		}
+	}
+	return summaries, nil
 }
 
 // GetApp returns a single app with all versions

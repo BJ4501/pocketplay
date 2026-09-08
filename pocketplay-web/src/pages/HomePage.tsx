@@ -6,7 +6,7 @@ import { appsService } from '@/services/apps'
 import { AppGrid } from '@/components/AppGrid'
 import { Pagination } from '@/components/Pagination'
 import { MainLayout } from '@/layouts/MainLayout'
-import type { AppInfo } from '@/types/app'
+import type { AppSummary } from '@/types/app'
 
 const PAGE_SIZE = 20
 
@@ -14,7 +14,7 @@ export default function HomePage() {
   const [searchQuery] = useAtom(searchQueryAtom)
   const [categoryFilter, setCategoryFilter] = useAtom(categoryFilterAtom)
   const debouncedSearch = useDebounce(searchQuery, 300)
-  const [apps, setApps] = useState<AppInfo[]>([])
+  const [apps, setApps] = useState<AppSummary[]>([])
   const [categories, setCategories] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)

@@ -1,18 +1,16 @@
 import { Link } from 'react-router-dom'
-import type { AppInfo } from '@/types/app'
+import type { AppSummary } from '@/types/app'
 import { formatFileSize } from '@/utils/format'
 import { appsService } from '@/services/apps'
 import { AppIcon } from '@/components/AppIcon'
 import { Download } from 'lucide-react'
 
 interface AppListItemProps {
-  app: AppInfo
+  app: AppSummary
 }
 
 export function AppListItem({ app }: AppListItemProps) {
-  const latestVersion = app.versions?.[0]
-  const defaultVersion = app.versions?.find((v) => v.id === app.default_version_id)
-  const displayVer = defaultVersion || latestVersion
+  const displayVer = app.display_version
 
   return (
     <Link
