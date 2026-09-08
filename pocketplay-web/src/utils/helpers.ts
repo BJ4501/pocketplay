@@ -4,14 +4,3 @@ export function getErrorMessage(err: unknown, fallback = '操作失败'): string
   if (typeof err === 'string' && err) return err
   return fallback
 }
-
-export function debounce<T extends (...args: any[]) => any>(
-  fn: T,
-  delay: number
-): (...args: Parameters<T>) => void {
-  let timer: ReturnType<typeof setTimeout>
-  return (...args: Parameters<T>) => {
-    clearTimeout(timer)
-    timer = setTimeout(() => fn(...args), delay)
-  }
-}

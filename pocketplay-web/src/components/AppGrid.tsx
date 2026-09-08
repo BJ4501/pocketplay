@@ -1,6 +1,4 @@
-import { useResponsive } from '@/hooks/useResponsive'
 import { AppCard } from '@/components/AppCard'
-import { AppListItem } from '@/components/AppListItem'
 import { Spinner } from '@/components/Spinner'
 import type { AppSummary } from '@/types/app'
 
@@ -12,8 +10,6 @@ interface AppGridProps {
 }
 
 export function AppGrid({ apps, loading, error, onRetry }: AppGridProps) {
-  const { isMobile } = useResponsive()
-
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
@@ -46,18 +42,9 @@ export function AppGrid({ apps, loading, error, onRetry }: AppGridProps) {
     )
   }
 
-  if (isMobile) {
-    return (
-      <div className="space-y-3">
-        {apps.map((app) => (
-          <AppListItem key={app.id} app={app} />
-        ))}
-      </div>
-    )
-  }
-
+  // 移动端单列、宽屏多列，全部交给 CSS：不再按 isMobile 渲染两套卡片
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 md:gap-4">
       {apps.map((app) => (
         <AppCard key={app.id} app={app} />
       ))}
