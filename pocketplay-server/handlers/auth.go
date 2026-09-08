@@ -196,9 +196,8 @@ func ServeAppIcon(c *gin.Context) {
 	}
 
 	if app.IconPath == "" {
-		// 返回默认图标
-		defaultIcon := filepath.Join(cfg.UploadDir, "default-icon.svg")
-		c.File(defaultIcon)
+		// 无图标时返回 404，由前端用应用名首字母兜底（默认图标文件并不存在）
+		utils.NotFound(c, "无图标")
 		return
 	}
 
@@ -230,7 +229,7 @@ func ServeVersionIcon(c *gin.Context) {
 	}
 
 	if version.IconPath == "" {
-		c.File(filepath.Join(cfg.UploadDir, "default-icon.svg"))
+		utils.NotFound(c, "无图标")
 		return
 	}
 
