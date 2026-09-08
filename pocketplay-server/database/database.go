@@ -4,7 +4,9 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strconv"
 
+	"pocketplay-server/config"
 	"pocketplay-server/models"
 	"pocketplay-server/utils"
 
@@ -14,14 +16,14 @@ import (
 
 var DB *gorm.DB
 
-func Init(dbPath string) {
-	dir := filepath.Dir(dbPath)
+func Init(cfg *config.Config) {
+	dir := filepath.Dir(cfg.DBPath)
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		log.Fatalf("Failed to create database directory: %v", err)
 	}
 
 	var err error
-	DB, err = gorm.Open(sqlite.Open(dbPath), &gorm.Config{})
+	DB, err = gorm.Open(sqlite.Open(cfg.DBPath), &gorm.Config{})
 	if err != nil {
 		log.Fatalf("Failed to connect to database: %v", err)
 	}
@@ -36,18 +38,34 @@ func Init(dbPath string) {
 		log.Fatalf("Failed to migrate database: %v", err)
 	}
 
-	// Seed default settings if not present
-	seedDefaultSettings()
+	// Seed default settings if not present（首次启动用启动配置做种子）
+	seedDefaultSettings(cfg)
 
 	log.Println("Database migrated successfully")
 }
 
-// seedDefaultSettings 初始化默认系统配置
-func seedDefaultSettings() {
+// seedDefaultSettings 初始化默认系统配置。
+// 首次启动时（settings 表为空）采用启动配置 SITE_NAME / ACCESS_MODE / MAX_UPLOAD_SIZE，
+// 使这些环境变量真正生效；之后运行时以数据库中的值为准。
+func seedDefaultSettings(cfg *config.Config) {
+	// ACCESS_MODE 可能被填成非法值，非法时回退到默认，避免种子出无效访问模式
+	accessMode := cfg.AccessMode
+	if accessMode != utils.AccessModePublic && accessMode != utils.AccessModeLoginRequired {
+		accessMode = utils.DefaultAccessMode
+	}
+	siteName := cfg.SiteName
+	if siteName == "" {
+		siteName = utils.DefaultSiteName
+	}
+	uploadMaxSize := utils.DefaultUploadMaxSize
+	if cfg.MaxUploadSize > 0 {
+		uploadMaxSize = strconv.FormatInt(cfg.MaxUploadSize, 10)
+	}
+
 	defaults := map[string]string{
-		utils.SettingAccessMode:    utils.DefaultAccessMode,
-		utils.SettingSiteName:      utils.DefaultSiteName,
-		utils.SettingUploadMaxSize: utils.DefaultUploadMaxSize,
+		utils.SettingAccessMode:    accessMode,
+		utils.SettingSiteName:      siteName,
+		utils.SettingUploadMaxSize: uploadMaxSize,
 	}
 	for key, value := range defaults {
 		var setting models.Setting

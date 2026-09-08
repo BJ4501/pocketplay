@@ -27,7 +27,7 @@ func main() {
 	os.MkdirAll(filepath.Join(cfg.UploadDir, utils.IconSubDir), 0755)
 
 	// 初始化数据库
-	database.Init(cfg.DBPath)
+	database.Init(cfg)
 
 	// 解析 JWT 签名密钥（env > settings 表 > 首启时随机生成并持久化）
 	cfg.JWTSecret = database.ResolveJWTSecret(cfg.JWTSecret)
