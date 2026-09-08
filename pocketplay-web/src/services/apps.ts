@@ -27,6 +27,8 @@ export const appsService = {
       formData,
       {
         headers: { 'Content-Type': 'multipart/form-data' },
+        // 大文件上传可能远超默认 30s，取消整体超时（进度回调仍可反馈）
+        timeout: 0,
         onUploadProgress: (e) => {
           if (onProgress && e.total) {
             onProgress(Math.round((e.loaded / e.total) * 100))
