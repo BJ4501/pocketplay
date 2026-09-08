@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { AdminLayout } from '@/layouts/AdminLayout'
 import { appsService } from '@/services/apps'
 import { settingsService } from '@/services/settings'
@@ -27,6 +27,8 @@ export default function UploadPage() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { isMobile } = useResponsive()
   const navigate = useNavigate()
+  const location = useLocation()
+  const uploadContext = location.state as { expectedPackage?: string; appName?: string } | null
 
   useEffect(() => {
     appsService
@@ -100,6 +102,14 @@ export default function UploadPage() {
           返回列表
         </Link>
       </div>
+
+      {/* 从版本管理页跳转来的"上传新版本"提示 */}
+      {uploadContext?.expectedPackage && (
+        <div className="bg-primary/5 border border-primary/20 rounded-xl p-3 mb-4 text-sm text-text-secondary">
+          正在为「{uploadContext.appName || uploadContext.expectedPackage}」上传新版本，
+          请确保所选 APK 的包名为 <span className="font-mono text-text-primary">{uploadContext.expectedPackage}</span>。
+        </div>
+      )}
 
       {/* Parse result preview */}
       {result && (

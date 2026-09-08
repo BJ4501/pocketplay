@@ -117,6 +117,7 @@ export default function VersionPage() {
       <div className="mt-6 pt-6 border-t border-border">
         <Link
           to="/admin/upload"
+          state={{ expectedPackage: app?.package_name, appName: app?.name }}
           className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary-dark transition-colors"
         >
           上传新版本
