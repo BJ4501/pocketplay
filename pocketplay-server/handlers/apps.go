@@ -166,9 +166,13 @@ func (h *AppsHandler) UploadApk(c *gin.Context) {
 	}
 
 	// === 计算最终落盘路径并做越界校验 ===
+	// 版本唯一性约束是 app_id + version_code，而 versionName 在不同 versionCode
+	// 间可能重复（热修复、渠道包等）。文件名必须带上 versionCode，否则同名版本会互相覆盖，
+	// 导致数据库记录指向的文件与实际内容、file_hash/file_size 不一致。
+	versionFileBase := fmt.Sprintf("%s-%d", safeVersionName, apkInfo.VersionCode)
 	apkRoot := filepath.Join(h.cfg.UploadDir, utils.ApkSubDir)
 	apkDir := filepath.Join(apkRoot, apkInfo.PackageName)
-	finalPath := filepath.Join(apkDir, fmt.Sprintf("%s.apk", safeVersionName))
+	finalPath := filepath.Join(apkDir, fmt.Sprintf("%s.apk", versionFileBase))
 	if _, perr := utils.EnsureInside(apkRoot, finalPath); perr != nil {
 		os.Remove(tempPath)
 		utils.BadRequest(c, "拒绝越界路径")
@@ -178,6 +182,17 @@ func (h *AppsHandler) UploadApk(c *gin.Context) {
 	if err := os.MkdirAll(apkDir, 0755); err != nil {
 		os.Remove(tempPath)
 		utils.InternalError(c, "创建应用目录失败")
+		return
+	}
+	// 落盘前检查目标是否已存在，避免覆盖同 versionCode 的既有文件
+	// （真正的重复会在事务内按 app_id + version_code 再次拒绝）。
+	if _, serr := os.Stat(finalPath); serr == nil {
+		os.Remove(tempPath)
+		utils.BadRequest(c, fmt.Sprintf("该版本文件已存在（versionCode=%d）", apkInfo.VersionCode))
+		return
+	} else if !os.IsNotExist(serr) {
+		os.Remove(tempPath)
+		utils.InternalError(c, "检查目标文件失败")
 		return
 	}
 	if err := os.Rename(tempPath, finalPath); err != nil {
@@ -209,7 +224,7 @@ func (h *AppsHandler) UploadApk(c *gin.Context) {
 	}
 
 	// Save icon（同样要保证落点位于 icons 子目录内）
-	rawIconPath, ierr := services.SaveIcon(h.cfg.UploadDir, apkInfo.PackageName, safeVersionName, apkInfo.IconData)
+	rawIconPath, ierr := services.SaveIcon(h.cfg.UploadDir, apkInfo.PackageName, versionFileBase, apkInfo.IconData)
 	if ierr == nil && rawIconPath != "" {
 		iconsRoot := filepath.Join(h.cfg.UploadDir, utils.IconSubDir)
 		if _, perr := utils.EnsureInside(iconsRoot, rawIconPath); perr != nil {
