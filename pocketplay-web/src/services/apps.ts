@@ -64,4 +64,8 @@ export const appsService = {
   getIconUrl(appId: number) {
     return withToken(`/api/apps/${appId}/icon`)
   },
+
+  getVersionIconUrl(appId: number, versionId: number) {
+    return withToken(`/api/apps/${appId}/versions/${versionId}/icon`)
+  },
 }

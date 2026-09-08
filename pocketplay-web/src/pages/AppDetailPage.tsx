@@ -181,12 +181,12 @@ export default function AppDetailPage() {
                   }`}
                 >
                   <div className="flex items-center gap-3 flex-1 min-w-0">
-                    {/* Version icon */}
+                    {/* Version icon（优先用该版本自己的图标） */}
                     <div className="w-11 h-11 rounded-md bg-surface border border-border flex items-center justify-center shrink-0 p-1">
-                      {app.icon_path ? (
+                      {version.icon_path ? (
                         <img
-                          src={appsService.getIconUrl(app.id)}
-                          alt={app.name}
+                          src={appsService.getVersionIconUrl(app.id, version.id)}
+                          alt={`${app.name} v${version.version_name}`}
                           className="w-full h-full object-contain"
                         />
                       ) : (
