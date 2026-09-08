@@ -30,7 +30,8 @@ ENV DB_PATH=data/pocketplay.db
 ENV UPLOAD_DIR=data/uploads
 ENV SITE_NAME=PocketPlay
 ENV ACCESS_MODE=public
-ENV JWT_SECRET=change-this-secret-in-production
+# 不设置 JWT_SECRET：留空时后端会随机生成并持久化到数据目录。
+# 仅当需要多实例共享 token 时，才在部署时显式注入 JWT_SECRET。
 
 VOLUME ["/app/data"]
 
