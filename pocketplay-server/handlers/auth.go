@@ -1,8 +1,10 @@
 package handlers
 
 import (
+	"fmt"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -182,6 +184,20 @@ func sanitizeFilename(name string) string {
 	}, name)
 }
 
+// contentDisposition 生成同时带 ASCII 回退 filename 与 RFC 5987 filename* 的
+// attachment 头，保证含中文/非 ASCII 的文件名在各浏览器都能正确显示。
+func contentDisposition(name string) string {
+	name = sanitizeFilename(name)
+	// ASCII 回退：非 ASCII 字符替换为下划线
+	ascii := strings.Map(func(r rune) rune {
+		if r > 127 {
+			return '_'
+		}
+		return r
+	}, name)
+	return fmt.Sprintf("attachment; filename=\"%s\"; filename*=UTF-8''%s", ascii, url.PathEscape(name))
+}
+
 // ServeFile 通过版本 ID 提供 APK 文件下载。
 // 即便 FilePath 来自数据库（理论上可信），也强制做一次根目录前缀校验，
 // 与图标接口对齐，杜绝数据被异常写入后导致的任意文件读取风险。
@@ -218,8 +234,7 @@ func ServeFile(c *gin.Context) {
 		Where("id = ?", version.ID).
 		UpdateColumn("downloads", gorm.Expr("downloads + 1"))
 
-	safeName := sanitizeFilename(filepath.Base(safePath))
-	c.Header("Content-Disposition", "attachment; filename=\""+safeName+"\"")
+	c.Header("Content-Disposition", contentDisposition(filepath.Base(safePath)))
 	c.Header("Content-Type", "application/vnd.android.package-archive")
 	c.File(safePath)
 }
