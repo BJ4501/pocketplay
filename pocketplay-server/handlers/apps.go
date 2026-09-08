@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -445,15 +446,34 @@ func (h *AppsHandler) UpdateApp(c *gin.Context) {
 		return
 	}
 
+	// handler 层显式校验：SQLite 不强制 varchar 长度，需在此挡住空名称/超长文本
 	updates := map[string]interface{}{}
 	if req.Name != nil {
-		updates["name"] = *req.Name
+		name := strings.TrimSpace(*req.Name)
+		if name == "" {
+			utils.BadRequest(c, "应用名称不能为空")
+			return
+		}
+		if len(name) > 255 {
+			utils.BadRequest(c, "应用名称过长（最多 255 字符）")
+			return
+		}
+		updates["name"] = name
 	}
 	if req.Description != nil {
+		if len(*req.Description) > 2000 {
+			utils.BadRequest(c, "应用描述过长（最多 2000 字符）")
+			return
+		}
 		updates["description"] = *req.Description
 	}
 	if req.Category != nil {
-		updates["category"] = *req.Category
+		category := strings.TrimSpace(*req.Category)
+		if len(category) > 64 {
+			utils.BadRequest(c, "分类过长（最多 64 字符）")
+			return
+		}
+		updates["category"] = category
 	}
 
 	if len(updates) > 0 {
