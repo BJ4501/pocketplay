@@ -3,9 +3,11 @@ package handlers
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"log"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -102,8 +104,22 @@ func (h *AppsHandler) GetApp(c *gin.Context) {
 //   - 上传上限优先以数据库中 upload_max_size 为准，便于管理员热更新。
 //   - 数据库写入（App / Version / 默认版本）放在事务中，失败时统一回滚 + 清理已落盘文件。
 func (h *AppsHandler) UploadApk(c *gin.Context) {
+	// 上传上限（优先读取 DB 中的 upload_max_size，未配置时回退到 cfg）。
+	maxSize := currentMaxUploadSize(h.cfg)
+
+	// 在解析 multipart 表单前用 MaxBytesReader 包装请求体，超限时提前中断连接，
+	// 避免超大文件被完整接收后才拒绝，也防止占用过多内存 / 磁盘。
+	// 额外留出 1 MiB 给 multipart 边界、表单字段等开销。
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxSize+(1<<20))
+
 	file, err := c.FormFile("file")
 	if err != nil {
+		var maxBytesErr *http.MaxBytesError
+		if errors.As(err, &maxBytesErr) {
+			maxMB := maxSize / (1024 * 1024)
+			utils.BadRequest(c, fmt.Sprintf("文件大小超过限制（最大%dMB）", maxMB))
+			return
+		}
 		utils.BadRequest(c, "请选择APK文件")
 		return
 	}
@@ -115,8 +131,7 @@ func (h *AppsHandler) UploadApk(c *gin.Context) {
 		return
 	}
 
-	// Validate file size（优先读取 DB 中的 upload_max_size，未配置时回退到 cfg）
-	maxSize := currentMaxUploadSize(h.cfg)
+	// Validate file size（MaxBytesReader 已拦截整体请求体，此处再按精确上限二次校验）
 	if file.Size > maxSize {
 		maxMB := maxSize / (1024 * 1024)
 		utils.BadRequest(c, fmt.Sprintf("文件大小超过限制（最大%dMB）", maxMB))

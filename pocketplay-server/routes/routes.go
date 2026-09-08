@@ -19,6 +19,10 @@ import (
 // 路由注册入口
 // =============================================================================
 
+// maxMultipartMemory 是 multipart 表单在内存中缓存的上限（32 MiB）。
+// 超出部分由 net/http 落到临时文件，因此单次上传不会把整个文件读进内存。
+const maxMultipartMemory = 32 << 20
+
 // Setup 在 gin.Engine 上注册所有路由和中间件。
 // cfg 用于 handler 初始化和 middleware 配置。
 func Setup(r *gin.Engine, cfg *config.Config) {
@@ -32,8 +36,10 @@ func Setup(r *gin.Engine, cfg *config.Config) {
 		c.Next()
 	})
 
-	// 上传文件大小限制
-	r.MaxMultipartMemory = cfg.MaxUploadSize
+	// multipart 表单在内存中缓存的上限（不是允许上传的最大体积）。
+	// 超过该阈值的部分会自动落到临时文件，避免大文件整个进内存导致 OOM。
+	// 真正的上传体积限制在上传 handler 内用 http.MaxBytesReader 强制执行。
+	r.MaxMultipartMemory = maxMultipartMemory
 
 	// ---- API 路由组 ----
 	api := r.Group("/api")
