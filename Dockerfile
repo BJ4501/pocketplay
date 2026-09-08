@@ -14,7 +14,8 @@ COPY pocketplay-server/go.mod pocketplay-server/go.sum ./
 RUN go mod download
 COPY pocketplay-server/ ./
 COPY --from=frontend-builder /app/pocketplay-web/dist ./dist
-RUN CGO_ENABLED=0 go build -o pocketplay-server .
+# -trimpath 去掉构建机绝对路径，-ldflags="-s -w" 去掉调试符号与 DWARF，减小体积
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o pocketplay-server .
 
 # Stage 3: Runtime (./pocketplay-server)
 FROM alpine:3.21
