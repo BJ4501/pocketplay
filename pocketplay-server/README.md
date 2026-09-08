@@ -39,8 +39,7 @@ pocketplay-server/
 │   ├── response.go      # 统一 JSON 响应封装
 ├── data/                # 运行时数据
 │   ├── pocketplay.db  # SQLite 数据库文件
-│   ├── uploads/         # APK 与图标文件存储
-│   └ default-icon.svg  # 应用默认图标
+│   └── uploads/         # APK 与图标文件存储
 ├── go.mod / go.sum      # Go 模块依赖
 ```
 
@@ -55,7 +54,8 @@ pocketplay-server/
 | 修改密码 | PUT `/api/auth/password`，验证旧密码后更新 |
 | 用户列表 | GET `/api/users`（管理员） |
 | 创建用户 | POST `/api/users`（管理员），支持指定角色 |
-| 删除用户 | DELETE `/api/users/:id`（管理员），禁止删除自己 |
+| 修改角色 | PUT `/api/users/:id/role`（管理员），禁止降级自己或最后一个管理员 |
+| 删除用户 | DELETE `/api/users/:id`（管理员），禁止删除自己或最后一个管理员 |
 | 默认账号 | 首次启动自动创建 `admin / admin123` |
 
 ### 2. 应用浏览与下载
@@ -74,7 +74,7 @@ pocketplay-server/
 |------|------|
 | APK 上传 | POST `/api/apps/upload`，上传 APK → 自动解析元信息 → 创建应用/版本 |
 | 更新应用 | PUT `/api/apps/:id`，修改名称、描述、分类 |
-| 删除应用 | DELETE `/api/apps/:id`，级联删除版本及文件 |
+| 删除应用 | DELETE `/api/apps/:id`，事务内删除所有版本记录后再清理文件 |
 | 设置默认版本 | PUT `/api/apps/:id/default-version/:versionId` |
 | 删除版本 | DELETE `/api/apps/:id/versions/:versionId`，禁止删除默认版/最后一版 |
 
@@ -82,8 +82,8 @@ pocketplay-server/
 
 | 功能 | 说明 |
 |------|------|
-| 公开设置 | GET `/api/settings/public`，返回站点名称和访问模式 |
-| 更新设置 | PUT `/api/settings`（管理员），修改站点名称、访问模式 |
+| 公开设置 | GET `/api/settings/public`，返回站点名称、访问模式、上传大小上限 |
+| 更新设置 | PUT `/api/settings`（管理员），修改站点名称、访问模式、上传大小上限 |
 
 ### 5. APK 解析引擎
 
@@ -106,11 +106,11 @@ pocketplay-server/
 | 模式 | 行为 |
 |------|------|
 | `public` | GET 请求无需认证，写操作需要登录 |
-| `login` | 所有请求必须携带有效 JWT（登录接口和公开设置除外） |
+| `login_required` | 所有 `/api/` 请求必须携带有效 JWT（登录接口和公开设置除外）；前端静态资源始终放行 |
 
 ### 7. 前端 SPA 服务
 
-内置前端静态文件服务，支持 Vue Router History Mode：
+内置前端静态文件服务，支持前端路由 History 模式（React Router）：
 - 自动探测 `dist` 目录（`../pocketplay-web/dist` → `dist` → `./dist`）
 - 非 `/api/` 请求找不到对应文件时回退到 `index.html`
 
@@ -139,6 +139,7 @@ pocketplay-server/
   DELETE /api/apps/:id/versions/:versionId  删除版本
   GET    /api/users                   用户列表
   POST   /api/users                   创建用户
+  PUT    /api/users/:id/role          修改用户角色
   DELETE /api/users/:id               删除用户
   PUT    /api/settings                更新系统设置
 ```
@@ -149,13 +150,13 @@ pocketplay-server/
 |------|--------|------|
 | `PORT` | `8080` | 服务端口 |
 | `DB_PATH` | `data/pocketplay.db` | SQLite 数据库路径 |
-| `JWT_SECRET` | `pocketplay-secret-change-in-production` | JWT 签名密钥（**生产环境务必修改**） |
+| `JWT_SECRET` | （留空自动生成） | JWT 签名密钥；留空时按 env → 数据库 settings → 随机生成并持久化 的顺序解析，仅多实例共享 token 时才需显式设置 |
 | `UPLOAD_DIR` | `data/uploads` | APK 与图标存储目录 |
-| `SITE_NAME` | `PocketPlay` | 站点名称（初始值，运行时可通过管理后台修改） |
-| `ACCESS_MODE` | `public` | 访问模式（初始值，运行时可动态修改） |
+| `SITE_NAME` | `PocketPlay` | 站点名称（仅首次启动作为初始值，之后以数据库设置为准） |
+| `ACCESS_MODE` | `public` | 访问模式（仅首次启动作为初始值，之后以数据库设置为准） |
 | `TOKEN_EXPIRE_HOURS` | `72` | JWT token 过期时间（小时） |
 | `DEBUG_APK` | `false` | APK 解析调试日志开关 |
-| `MAX_UPLOAD_SIZE` | `104857600` | APK 上传大小限制（字节，默认 100MB） |
+| `MAX_UPLOAD_SIZE` | `1073741824` | APK 上传大小上限（字节，默认 1 GiB；仅首次启动作为初始值，之后以数据库设置为准） |
 
 ## 快速启动
 
@@ -169,10 +170,11 @@ go build -o pocketplay-server && ./pocketplay-server
 
 首次启动会自动：
 1. 创建数据库并迁移表结构
-2. 初始化默认系统配置
-3. 创建默认管理员账号 `admin / admin123`
+2. 初始化默认系统配置（以启动环境变量为初始值）
+3. 若未设置 `JWT_SECRET`，随机生成一个并持久化到数据库
+4. 创建默认管理员账号 `admin / admin123`
 
-> **安全提醒**: 请在首次登录后立即修改默认管理员密码，并在生产环境中设置强 `JWT_SECRET`。
+> **安全提醒**: 请在首次登录后立即修改默认管理员密码（前端「修改密码」入口或 `PUT /api/auth/password`）。`JWT_SECRET` 留空即可自动生成强随机密钥，无需手动设置；仅在多实例需要共享 token 时才显式配置。
 
 ## 数据模型
 
@@ -297,7 +299,7 @@ curl -O http://localhost:8080/api/download/1
 curl -X PUT http://localhost:8080/api/settings \
   -H "Authorization: Bearer <token>" \
   -H "Content-Type: application/json" \
-  -d '{"site_name": "我的应用商店", "access_mode": "login"}'
+  -d '{"site_name": "我的应用商店", "access_mode": "login_required"}'
 ```
 
 ## 部署方式
@@ -318,9 +320,9 @@ docker compose down
 ```
 
 Docker 构建流程（多阶段构建）：
-1. **Stage 1**: Node 22 构建 Vue 前端 → 生成 `dist`
-2. **Stage 2**: Go 1.25 编译后端 → 嵌入前端 `dist`
-3. **Stage 3**: Alpine 3.21 运行 → 单一可执行文件 + 静态资源
+1. **Stage 1**: Node 22 构建 React 前端 → 生成 `dist`
+2. **Stage 2**: Go 1.26 编译后端，并将前端 `dist` 复制进构建目录
+3. **Stage 3**: Alpine 3.21 运行（非 root 用户）→ 可执行文件 + `dist` 静态资源
 
 数据持久化：Docker Volume `pocketplay_data` 映射到 `/app/data`，包含数据库和上传文件。
 
@@ -363,8 +365,8 @@ cd pocketplay-server && CGO_ENABLED=0 go build -o pocketplay-server .
 
 ## 安全注意事项
 
-- **JWT_SECRET**: 默认值为开发用密钥，生产环境务必通过环境变量设置为强随机字符串
+- **JWT_SECRET**: 留空时自动随机生成并持久化，无需手动配置；仅多实例共享 token 时才显式设置为强随机字符串（切勿使用示例值）
 - **默认密码**: 首次启动创建的 `admin / admin123` 账号，请立即修改
 - **CORS**: 当前为全源放行 (`*`)，生产环境应限制为前端实际域名白名单
 - **文件路径安全**: 图标服务内置路径检查，防止目录遍历攻击；下载文件名经过特殊字符清理
-- **访问模式**: `login` 模式下所有请求强制 JWT 认证，适合内部应用商店场景
+- **访问模式**: `login_required` 模式下所有 `/api/` 请求强制 JWT 认证，适合内部应用商店场景

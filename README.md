@@ -13,7 +13,7 @@
 
 | 层级 | 技术 | 版本 |
 |------|------|------|
-| 后端 | Go + Gin + GORM | Go 1.25 / Gin 1.12 / GORM 1.26 |
+| 后端 | Go + Gin + GORM | Go 1.26 / Gin 1.12 / GORM 1.26 |
 | 前端 | React + TypeScript + Tailwind CSS | React 19 / TS 6 / Tailwind 4 |
 | 构建 | Vite (Rolldown) | Vite 8 |
 | 数据库 | SQLite | GORM Driver |
@@ -47,16 +47,20 @@ npm run dev
 
 前端开发服务器运行在 http://localhost:5173，自动代理 API 到后端 8080 端口。
 
-### 方式三：单二进制部署
+### 方式三：本地构建后运行
 
 ```bash
 # 先构建前端
 cd pocketplay-web && npm install && npm run build
-# 再构建后端（自动嵌入前端 dist/）
-cd ../pocketplay-server && go build -o ../pocketplay-server .
-# 启动
+# 将前端产物放到后端目录（后端会从 dist/ 提供静态资源）
+cp -r dist ../pocketplay-server/dist
+# 再构建后端
+cd ../pocketplay-server && go build -o pocketplay-server .
+# 启动（需保证 dist/ 与二进制在同一目录，或存在 ../pocketplay-web/dist）
 ./pocketplay-server
 ```
+
+> 说明：当前后端在运行时从磁盘 `dist/` 目录提供前端静态资源（按 `../pocketplay-web/dist` → `dist` → `./dist` 顺序探测），尚未使用 `go:embed` 打成真正的单文件。
 
 ## 默认账户
 
@@ -83,9 +87,10 @@ cd ../pocketplay-server && go build -o ../pocketplay-server .
 | PORT | 8080 | 服务端口 |
 | DB_PATH | data/pocketplay.db | SQLite 数据库路径 |
 | UPLOAD_DIR | data/uploads | APK 文件上传目录 |
-| SITE_NAME | PocketPlay | 站点名称 |
-| ACCESS_MODE | public | 访问模式 (public / login) |
-| JWT_SECRET | (内置) | JWT 签名密钥，生产环境务必修改 |
+| SITE_NAME | PocketPlay | 站点名称（仅首次启动作为初始值，之后以数据库设置为准） |
+| ACCESS_MODE | public | 访问模式 (public / login_required)，仅首次启动作为初始值 |
+| MAX_UPLOAD_SIZE | 1073741824 | APK 上传大小上限（字节，默认 1 GiB），仅首次启动作为初始值 |
+| JWT_SECRET | (留空自动生成) | JWT 签名密钥；留空时随机生成并持久化到数据库，仅多实例共享 token 时才需显式设置 |
 
 ## 项目结构
 

@@ -755,6 +755,14 @@ func AccessModeMiddleware(db *gorm.DB) gin.HandlerFunc {
 
 ## 十一、部署方案
 
+> **实现现状（与本章设计的差异）**：本章为早期设计稿，实际实现有以下出入，请以代码为准：
+> - **未使用 `go:embed`**：前端 `dist/` 由后端在运行时从磁盘提供（`routes.serveFrontend` 按 `../pocketplay-web/dist` → `dist` → `./dist` 探测），因此并非真正的"单文件"，二进制旁需带 `dist/` 目录。
+> - **未使用配置文件（`-config config.yaml`）**：所有配置均通过环境变量读取（见 `config/config.go` 与各 README 的环境变量表）。
+> - **`JWT_SECRET`**：留空时随机生成并持久化到数据库，不再使用硬编码默认值。
+> - **Docker 运行阶段以非 root 用户（`app`）运行**。
+>
+> 下文保留原始设计以供参考。
+
 项目支持两种部署方式：**单二进制直接运行** 和 **Docker 容器部署**，用户可按场景选择。
 
 ### 11.1 单二进制部署
