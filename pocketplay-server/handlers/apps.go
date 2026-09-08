@@ -83,8 +83,11 @@ func (h *AppsHandler) ListApps(c *gin.Context) {
 		})
 
 	if search != "" {
-		query = query.Where("name LIKE ? OR package_name LIKE ? OR description LIKE ?",
-			"%"+search+"%", "%"+search+"%", "%"+search+"%")
+		// 转义 LIKE 通配符，避免用户搜 "100%" 匹配到所有记录
+		like := "%" + escapeLike(search) + "%"
+		query = query.Where(
+			"name LIKE ? ESCAPE '\\' OR package_name LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\'",
+			like, like, like)
 	}
 	if category != "" {
 		query = query.Where("category = ?", category)
@@ -636,6 +639,12 @@ func (h *AppsHandler) GetCategories(c *gin.Context) {
 	var categories []string
 	database.DB.Model(&models.App{}).Distinct("category").Pluck("category", &categories)
 	utils.Success(c, categories)
+}
+
+// escapeLike 转义 SQL LIKE 中的特殊字符（配合 ESCAPE '\'），
+// 使搜索词中的 %、_、\ 作为字面量匹配。
+func escapeLike(s string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }
 
 // encodePermissions 将权限列表序列化为 JSON 数组字符串，与模型默认值 '[]' 一致。
