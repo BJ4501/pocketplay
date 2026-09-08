@@ -17,11 +17,13 @@ export function useInstallPwa() {
       setIsInstallable(true)
     }
 
-    window.addEventListener('beforeinstallprompt', handler)
-    window.addEventListener('appinstalled', () => {
+    const installedHandler = () => {
       setIsInstalled(true)
       setIsInstallable(false)
-    })
+    }
+
+    window.addEventListener('beforeinstallprompt', handler)
+    window.addEventListener('appinstalled', installedHandler)
 
     // Check if already in standalone mode
     if (window.matchMedia('(display-mode: standalone)').matches) {
@@ -30,6 +32,7 @@ export function useInstallPwa() {
 
     return () => {
       window.removeEventListener('beforeinstallprompt', handler)
+      window.removeEventListener('appinstalled', installedHandler)
     }
   }, [])
 
