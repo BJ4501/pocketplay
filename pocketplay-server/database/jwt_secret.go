@@ -32,7 +32,9 @@ func ResolveJWTSecret(envValue string) string {
 		log.Fatalf("Failed to generate JWT secret: %v", err)
 	}
 	secret := hex.EncodeToString(buf)
-	SetSetting(utils.SettingJWTSecret, secret)
+	if err := SetSetting(utils.SettingJWTSecret, secret); err != nil {
+		log.Fatalf("Failed to persist generated JWT secret: %v", err)
+	}
 	log.Println("Generated and persisted a new random JWT secret to settings table")
 	return secret
 }

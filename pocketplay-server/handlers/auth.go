@@ -286,21 +286,30 @@ func UpdateSettings(c *gin.Context) {
 	}
 
 	if req.SiteName != nil {
-		database.SetSetting(utils.SettingSiteName, *req.SiteName)
+		if err := database.SetSetting(utils.SettingSiteName, *req.SiteName); err != nil {
+			utils.InternalError(c, "保存站点名称失败")
+			return
+		}
 	}
 	if req.AccessMode != nil {
 		if *req.AccessMode != utils.AccessModePublic && *req.AccessMode != utils.AccessModeLoginRequired {
 			utils.BadRequest(c, "访问模式只能是 public 或 login_required")
 			return
 		}
-		database.SetSetting(utils.SettingAccessMode, *req.AccessMode)
+		if err := database.SetSetting(utils.SettingAccessMode, *req.AccessMode); err != nil {
+			utils.InternalError(c, "保存访问模式失败")
+			return
+		}
 	}
 	if req.UploadMaxSize != nil {
 		if *req.UploadMaxSize <= 0 || *req.UploadMaxSize > uploadMaxSizeUpperBound {
 			utils.BadRequest(c, "上传上限必须在 1 字节 ~ 10 GiB 之间")
 			return
 		}
-		database.SetSetting(utils.SettingUploadMaxSize, strconv.FormatInt(*req.UploadMaxSize, 10))
+		if err := database.SetSetting(utils.SettingUploadMaxSize, strconv.FormatInt(*req.UploadMaxSize, 10)); err != nil {
+			utils.InternalError(c, "保存上传上限失败")
+			return
+		}
 	}
 
 	uploadMaxStr := database.GetSetting(utils.SettingUploadMaxSize, utils.DefaultUploadMaxSize)

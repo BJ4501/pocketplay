@@ -88,7 +88,7 @@ func GetSetting(key, fallback string) string {
 	return setting.Value
 }
 
-// SetSetting 写入或更新配置值到数据库
-func SetSetting(key, value string) {
-	DB.Where(models.Setting{Key: key}).Assign(models.Setting{Value: value}).FirstOrCreate(&models.Setting{})
+// SetSetting 写入或更新配置值到数据库，返回可能的错误供调用方处理
+func SetSetting(key, value string) error {
+	return DB.Where(models.Setting{Key: key}).Assign(models.Setting{Value: value}).FirstOrCreate(&models.Setting{}).Error
 }
