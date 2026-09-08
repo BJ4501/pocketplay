@@ -715,7 +715,7 @@ func fillManifestInfo(doc *axmlDoc, info *ApkInfo) error {
 		}
 	}
 
-	info.Permissions = extractPermissions(doc)
+	info.Permissions = extractPermissions(doc, info.MinSDK)
 	return nil
 }
 
@@ -749,14 +749,43 @@ func extractPackageName(doc *axmlDoc) string {
 	return ""
 }
 
-// extractPermissions 从字符串池中提取所有 android.permission.* 权限声明，
-// 返回去掉 "android.permission." 前缀的权限名称列表。
-func extractPermissions(doc *axmlDoc) []string {
+// extractPermissions 提取应用**申请**的权限。
+//
+// 按 manifest 的元素结构解析，只取 <manifest> 下的 <uses-permission> 与
+// <uses-permission-sdk-23>，因此：
+//   - 不会把 <permission> 声明（应用自己定义、供他人申请的权限）混进来；
+//   - 自定义权限（如 com.xxx.permission.PUSH）能被提取，且保留完整名称；
+//   - 带 maxSdkVersion 且上限低于应用 minSdkVersion 的权限在任何目标系统上
+//     都不会被授予，直接忽略。
+//
+// android.permission.* 前缀会被去掉，只留权限短名，与前端展示保持一致。
+func extractPermissions(doc *axmlDoc, minSDK int) []string {
+	manifest := doc.manifest()
+	if manifest == nil {
+		return nil
+	}
+
 	perms := []string{}
-	for _, s := range doc.strings {
-		if strings.HasPrefix(s, "android.permission.") {
-			perms = append(perms, strings.TrimPrefix(s, "android.permission."))
+	seen := map[string]bool{}
+	for _, el := range manifest.Children {
+		if el.Name != "uses-permission" && el.Name != "uses-permission-sdk-23" {
+			continue
 		}
+		name := doc.attrString(el, attrIDName, "name")
+		if name == "" {
+			continue
+		}
+		if maxSDK, ok := doc.attrInt(el, attrIDMaxSdkVersion, "maxSdkVersion"); ok &&
+			minSDK > 0 && maxSDK > 0 && maxSDK < int64(minSDK) {
+			debugf("extractPermissions: skip %q (maxSdkVersion=%d < minSdkVersion=%d)", name, maxSDK, minSDK)
+			continue
+		}
+		display := strings.TrimPrefix(name, "android.permission.")
+		if display == "" || seen[display] {
+			continue
+		}
+		seen[display] = true
+		perms = append(perms, display)
 	}
 	return perms
 }

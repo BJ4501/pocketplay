@@ -2,6 +2,7 @@ package services
 
 import (
 	"os"
+	"reflect"
 	"testing"
 )
 
@@ -94,8 +95,12 @@ func TestParseApkStandard(t *testing.T) {
 		t.Errorf("AppName = %q, want %q", info.AppName, "示例应用")
 	}
 
-	if len(info.Permissions) == 0 {
-		t.Error("Permissions 为空，应至少解析出 INTERNET")
+	// 只统计 <uses-permission>：<permission> 声明不算，重复项去重，
+	// maxSdkVersion(22) < minSdkVersion(24) 的权限永远不会生效因此被忽略，
+	// 自定义权限保留完整名称。
+	want := []string{"INTERNET", "com.example.demo.permission.PUSH"}
+	if !reflect.DeepEqual(info.Permissions, want) {
+		t.Errorf("Permissions = %v, want %v", info.Permissions, want)
 	}
 
 	if len(info.IconData) == 0 {
@@ -154,6 +159,10 @@ func TestParseApkObfuscatedAttrNames(t *testing.T) {
 	}
 	if info.MinSDK != 24 || info.TargetSDK != 34 {
 		t.Errorf("SDK = %d/%d, want 24/34", info.MinSDK, info.TargetSDK)
+	}
+	want := []string{"INTERNET", "com.example.demo.permission.PUSH"}
+	if !reflect.DeepEqual(info.Permissions, want) {
+		t.Errorf("Permissions = %v, want %v", info.Permissions, want)
 	}
 }
 
