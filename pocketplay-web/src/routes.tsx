@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Outlet } from 'react-router-dom'
 import { Suspense, lazy } from 'react'
 import { AuthGuard } from '@/components/AuthGuard'
+import { AccessGuard } from '@/components/AccessGuard'
 import { Spinner } from '@/components/Spinner'
 
 // Lazy load pages for code splitting
@@ -32,9 +33,23 @@ export default function AppRoutes() {
     <BrowserRouter>
       <Suspense fallback={<PageLoader />}>
         <Routes>
-          {/* Public routes */}
-          <Route path="/" element={<HomePage />} />
-          <Route path="/app/:id" element={<AppDetailPage />} />
+          {/* Public routes（login_required 模式下由 AccessGuard 守卫） */}
+          <Route
+            path="/"
+            element={
+              <AccessGuard>
+                <HomePage />
+              </AccessGuard>
+            }
+          />
+          <Route
+            path="/app/:id"
+            element={
+              <AccessGuard>
+                <AppDetailPage />
+              </AccessGuard>
+            }
+          />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/offline" element={<OfflinePage />} />
           <Route
