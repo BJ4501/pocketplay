@@ -77,7 +77,9 @@ func (h *AppsHandler) ListApps(c *gin.Context) {
 	var apps []models.App
 	query := database.DB.Model(&models.App{}).
 		Preload("Versions", func(db *gorm.DB) *gorm.DB {
-			return db.Order("created_at desc")
+			// 按 versionCode 倒序，让前端把 versions[0] 当"最新版"，
+			// 补传旧版本时不会因 created_at 更晚而排到最前
+			return db.Order("version_code desc")
 		})
 
 	if search != "" {
@@ -115,7 +117,7 @@ func (h *AppsHandler) GetApp(c *gin.Context) {
 
 	var app models.App
 	if err := database.DB.Preload("Versions", func(db *gorm.DB) *gorm.DB {
-		return db.Order("created_at desc")
+		return db.Order("version_code desc")
 	}).First(&app, id).Error; err != nil {
 		utils.NotFound(c, "应用不存在")
 		return
