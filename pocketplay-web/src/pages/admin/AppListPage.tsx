@@ -6,6 +6,9 @@ import { Pagination } from "@/components/Pagination";
 import { Spinner } from "@/components/Spinner";
 import { AppIcon } from "@/components/AppIcon";
 import { appsService } from "@/services/apps";
+import { useToast } from "@/hooks/useToast";
+import { useConfirm } from "@/hooks/useConfirm";
+import { getErrorMessage } from "@/utils/helpers";
 import type { AppSummary } from "@/types/app";
 import { Plus, Pencil, Layers, Trash2 } from "lucide-react";
 
@@ -17,6 +20,8 @@ export default function AppListPage() {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const { isMobile } = useResponsive();
+  const toast = useToast();
+  const confirm = useConfirm();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -38,14 +43,20 @@ export default function AppListPage() {
   };
 
   const handleDelete = async (app: AppSummary) => {
-    if (!confirm(`确定删除「${app.name}」及其所有版本？此操作不可撤销。`))
-      return;
+    const ok = await confirm({
+      title: `删除「${app.name}」？`,
+      description: "该应用的所有版本与文件都会被删除，此操作不可撤销。",
+      confirmText: "删除",
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await appsService.delete(app.id);
       setApps((prev) => prev.filter((a) => a.id !== app.id));
       setTotal((t) => Math.max(0, t - 1));
-    } catch (err: any) {
-      alert(err.message || "删除失败");
+      toast("已删除应用", "success");
+    } catch (err) {
+      toast(getErrorMessage(err, "删除失败"), "error");
     }
   };
 

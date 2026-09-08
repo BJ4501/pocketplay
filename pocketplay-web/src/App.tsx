@@ -4,6 +4,8 @@ import { Provider as JotaiProvider, useSetAtom } from 'jotai'
 import AppRoutes from '@/routes'
 import { settingsService } from '@/services/settings'
 import { accessModeAtom, siteNameAtom } from '@/atoms/settings'
+import { Toaster } from '@/components/Toast'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 
 // 启动时加载一次公开设置（访问模式、站点名称等），供全局使用
 function SettingsLoader() {
@@ -28,6 +30,8 @@ export default function App() {
       <AuthProvider>
         <SettingsLoader />
         <AppRoutes />
+        <Toaster />
+        <ConfirmDialog />
       </AuthProvider>
     </JotaiProvider>
   )

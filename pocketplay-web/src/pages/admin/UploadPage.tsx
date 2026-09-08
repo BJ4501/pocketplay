@@ -5,6 +5,8 @@ import { appsService } from '@/services/apps'
 import { settingsService } from '@/services/settings'
 import { UploadCloud, FilePlus, X, CheckCircle, ArrowLeft } from 'lucide-react'
 import { useResponsive } from '@/hooks/useResponsive'
+import { useToast } from '@/hooks/useToast'
+import { getErrorMessage } from '@/utils/helpers'
 import { formatFileSize, parsePermissions } from '@/utils/format'
 import { PRESET_CATEGORIES } from '@/utils/constants'
 import type { AppInfo, AppVersion } from '@/types/app'
@@ -26,6 +28,7 @@ export default function UploadPage() {
   const [maxUploadSize, setMaxUploadSize] = useState<number | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { isMobile } = useResponsive()
+  const toast = useToast()
   const navigate = useNavigate()
   const location = useLocation()
   const uploadContext = location.state as { expectedPackage?: string; appName?: string } | null
@@ -49,16 +52,16 @@ export default function UploadPage() {
 
   const handleFile = useCallback((f: File) => {
     if (!f.name.endsWith('.apk')) {
-      alert('只支持 .apk 文件')
+      toast('只支持 .apk 文件', 'error')
       return
     }
     if (maxUploadSize && f.size > maxUploadSize) {
-      alert(`文件大小超过限制（最大 ${formatFileSize(maxUploadSize)}）`)
+      toast(`文件大小超过限制（最大 ${formatFileSize(maxUploadSize)}）`, 'error')
       return
     }
     setFile(f)
     setResult(null)
-  }, [maxUploadSize])
+  }, [maxUploadSize, toast])
 
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault()
@@ -82,8 +85,9 @@ export default function UploadPage() {
       setResult(res.data.data)
       setFile(null)
       setChangeLog('')
-    } catch (err: any) {
-      alert(err.message || '上传失败')
+      toast('上传成功', 'success')
+    } catch (err) {
+      toast(getErrorMessage(err, '上传失败'), 'error')
     } finally {
       setUploading(false)
     }

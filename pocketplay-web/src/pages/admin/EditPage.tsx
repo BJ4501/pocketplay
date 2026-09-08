@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { AdminLayout } from '@/layouts/AdminLayout'
 import { appsService } from '@/services/apps'
+import { useToast } from '@/hooks/useToast'
+import { getErrorMessage } from '@/utils/helpers'
 import { ArrowLeft } from 'lucide-react'
 import type { AppInfo } from '@/types/app'
 
@@ -14,6 +16,7 @@ export default function EditPage() {
   const [saving, setSaving] = useState(false)
   const [loadError, setLoadError] = useState('')
   const navigate = useNavigate()
+  const toast = useToast()
 
   useEffect(() => {
     if (id) loadApp(parseInt(id))
@@ -40,9 +43,10 @@ export default function EditPage() {
     setSaving(true)
     try {
       await appsService.update(parseInt(id), { name, description, category })
+      toast('已保存修改', 'success')
       navigate('/admin')
-    } catch (err: any) {
-      alert(err.message || '保存失败')
+    } catch (err) {
+      toast(getErrorMessage(err, '保存失败'), 'error')
     } finally {
       setSaving(false)
     }

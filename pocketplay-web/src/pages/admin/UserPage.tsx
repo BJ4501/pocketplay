@@ -4,6 +4,9 @@ import { Spinner } from '@/components/Spinner'
 import { useAuth } from '@/contexts/AuthContext'
 import { useResponsive } from '@/hooks/useResponsive'
 import { usersService } from '@/services/users'
+import { useToast } from '@/hooks/useToast'
+import { useConfirm } from '@/hooks/useConfirm'
+import { getErrorMessage } from '@/utils/helpers'
 import { formatDate } from '@/utils/format'
 import { UserPlus, Trash2, Shield } from 'lucide-react'
 import type { User as UserType } from '@/types/app'
@@ -18,6 +21,8 @@ export default function UserPage() {
   const [creating, setCreating] = useState(false)
   const { user: currentUser } = useAuth()
   const { isMobile } = useResponsive()
+  const toast = useToast()
+  const confirm = useConfirm()
 
   useEffect(() => {
     loadUsers()
@@ -44,8 +49,9 @@ export default function UserPage() {
       setNewPassword('')
       setShowForm(false)
       loadUsers()
-    } catch (err: any) {
-      alert(err.message || '创建失败')
+      toast('已创建用户', 'success')
+    } catch (err) {
+      toast(getErrorMessage(err, '创建失败'), 'error')
     } finally {
       setCreating(false)
     }
@@ -54,22 +60,35 @@ export default function UserPage() {
   const handleChangeRole = async (user: UserType) => {
     const nextRole = user.role === 'admin' ? 'user' : 'admin'
     const label = nextRole === 'admin' ? '管理员' : '普通用户'
-    if (!confirm(`确定将「${user.username}」的角色改为${label}？`)) return
+    const ok = await confirm({
+      title: `修改「${user.username}」的角色？`,
+      description: `角色将变更为${label}。`,
+      confirmText: '修改',
+    })
+    if (!ok) return
     try {
       await usersService.updateRole(user.id, nextRole)
       setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, role: nextRole } : u)))
-    } catch (err: any) {
-      alert(err.message || '修改角色失败')
+      toast(`已改为${label}`, 'success')
+    } catch (err) {
+      toast(getErrorMessage(err, '修改角色失败'), 'error')
     }
   }
 
   const handleDelete = async (user: UserType) => {
-    if (!confirm(`确定删除用户「${user.username}」？`)) return
+    const ok = await confirm({
+      title: `删除用户「${user.username}」？`,
+      description: '删除后该账号将无法登录，此操作不可撤销。',
+      confirmText: '删除',
+      danger: true,
+    })
+    if (!ok) return
     try {
       await usersService.delete(user.id)
       setUsers((prev) => prev.filter((u) => u.id !== user.id))
-    } catch (err: any) {
-      alert(err.message || '删除失败')
+      toast('已删除用户', 'success')
+    } catch (err) {
+      toast(getErrorMessage(err, '删除失败'), 'error')
     }
   }
 

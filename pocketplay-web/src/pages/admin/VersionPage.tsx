@@ -3,6 +3,9 @@ import { useParams, useNavigate, Link } from 'react-router-dom'
 import { AdminLayout } from '@/layouts/AdminLayout'
 import { Spinner } from '@/components/Spinner'
 import { appsService } from '@/services/apps'
+import { useToast } from '@/hooks/useToast'
+import { useConfirm } from '@/hooks/useConfirm'
+import { getErrorMessage } from '@/utils/helpers'
 import { formatFileSize, formatDate } from '@/utils/format'
 import type { AppInfo, AppVersion } from '@/types/app'
 import { ArrowLeft, CheckCircle, Star, Trash2 } from 'lucide-react'
@@ -12,6 +15,8 @@ export default function VersionPage() {
   const [app, setApp] = useState<AppInfo | null>(null)
   const [loading, setLoading] = useState(true)
   const navigate = useNavigate()
+  const toast = useToast()
+  const confirm = useConfirm()
 
   useEffect(() => {
     if (id) loadApp(parseInt(id))
@@ -33,19 +38,27 @@ export default function VersionPage() {
     try {
       await appsService.setDefaultVersion(parseInt(id), versionId)
       loadApp(parseInt(id))
-    } catch (err: any) {
-      alert(err.message || '操作失败')
+      toast('已设为默认版本', 'success')
+    } catch (err) {
+      toast(getErrorMessage(err), 'error')
     }
   }
 
   const handleDelete = async (version: AppVersion) => {
-    if (!confirm(`确定删除版本 v${version.version_name}？`)) return
     if (!id) return
+    const ok = await confirm({
+      title: `删除版本 v${version.version_name}？`,
+      description: '该版本的 APK 文件会一并删除，此操作不可撤销。',
+      confirmText: '删除',
+      danger: true,
+    })
+    if (!ok) return
     try {
       await appsService.deleteVersion(parseInt(id), version.id)
       loadApp(parseInt(id))
-    } catch (err: any) {
-      alert(err.message || '删除失败')
+      toast('已删除版本', 'success')
+    } catch (err) {
+      toast(getErrorMessage(err, '删除失败'), 'error')
     }
   }
 
