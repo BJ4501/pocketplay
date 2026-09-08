@@ -27,7 +27,7 @@ const maxMultipartMemory = 32 << 20
 // cfg 用于 handler 初始化和 middleware 配置。
 func Setup(r *gin.Engine, cfg *config.Config) {
 	// ---- 全局中间件 ----
-	r.Use(middleware.CORSMiddleware())
+	r.Use(middleware.CORSMiddleware(cfg.CORSAllowOrigin))
 	r.Use(middleware.AccessModeMiddleware(cfg))
 
 	// 将 config 注入 gin context，供 standalone handler 使用

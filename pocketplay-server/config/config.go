@@ -15,7 +15,8 @@ type Config struct {
 	AccessMode       string // 初始默认值，运行时由 DB settings 覆盖
 	TokenExpireHours int
 	DebugAPK         bool
-	MaxUploadSize    int64 // 单位字节
+	MaxUploadSize    int64  // 单位字节
+	CORSAllowOrigin  string // CORS 允许的源，默认 *；生产可设为前端实际域名
 }
 
 func Load() *Config {
@@ -31,6 +32,7 @@ func Load() *Config {
 		TokenExpireHours: getEnvInt("TOKEN_EXPIRE_HOURS", 72),
 		DebugAPK:         getEnvBool("DEBUG_APK", false),
 		MaxUploadSize:    getEnvInt64("MAX_UPLOAD_SIZE", 1073741824), // 1 GiB
+		CORSAllowOrigin:  getEnv("CORS_ALLOW_ORIGIN", "*"),
 	}
 }
 

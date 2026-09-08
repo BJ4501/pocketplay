@@ -11,10 +11,13 @@ import (
 )
 
 // CORSMiddleware 提供跨域支持。
-// TODO: 当前为全源放行 (Access-Control-Allow-Origin: *)，生产环境应限制为前端实际部署域名白名单
-func CORSMiddleware() gin.HandlerFunc {
+// allowOrigin 由配置 CORS_ALLOW_ORIGIN 提供，默认 "*"；生产环境建议设为前端实际部署域名。
+func CORSMiddleware(allowOrigin string) gin.HandlerFunc {
+	if allowOrigin == "" {
+		allowOrigin = "*"
+	}
 	return func(c *gin.Context) {
-		c.Header("Access-Control-Allow-Origin", "*")
+		c.Header("Access-Control-Allow-Origin", allowOrigin)
 		c.Header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 		c.Header("Access-Control-Allow-Headers", "Origin, Content-Type, Authorization")
 		c.Header("Access-Control-Expose-Headers", "Content-Disposition")
