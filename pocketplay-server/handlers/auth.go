@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"log"
 	"net/http"
@@ -535,18 +537,43 @@ func DeleteUser(c *gin.Context) {
 // 种子数据
 // =============================================================================
 
-// SeedAdmin 创建默认管理员账号
+// SeedAdmin 创建默认管理员账号。
+// 密码优先取环境变量 ADMIN_PASSWORD；未设置时随机生成并仅在首次启动日志打印一次，
+// 避免硬编码 admin123 这类弱默认密码长期存在。
 func SeedAdmin(cfg *config.Config) {
 	var count int64
 	database.DB.Model(&models.User{}).Count(&count)
-	if count == 0 {
-		hashed, _ := bcrypt.GenerateFromPassword([]byte("admin123"), bcrypt.DefaultCost)
-		database.DB.Create(&models.User{
-			Username: "admin",
-			Password: string(hashed),
-			Role:     utils.RoleAdmin,
-		})
-		log.Println("Default admin user created: admin / admin123 — 请及时修改默认密码")
+	if count != 0 {
+		return
+	}
+
+	password := os.Getenv("ADMIN_PASSWORD")
+	generated := false
+	if password == "" {
+		buf := make([]byte, 9)
+		if _, err := rand.Read(buf); err != nil {
+			log.Fatalf("Failed to generate admin password: %v", err)
+		}
+		password = hex.EncodeToString(buf)
+		generated = true
+	}
+
+	hashed, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		log.Fatalf("Failed to hash admin password: %v", err)
+	}
+	if err := database.DB.Create(&models.User{
+		Username: "admin",
+		Password: string(hashed),
+		Role:     utils.RoleAdmin,
+	}).Error; err != nil {
+		log.Fatalf("Failed to create default admin: %v", err)
+	}
+
+	if generated {
+		log.Printf("Default admin user created: admin / %s （随机生成，请立即登录并修改）", password)
+	} else {
+		log.Println("Default admin user created: admin （密码取自 ADMIN_PASSWORD） — 请及时修改")
 	}
 }
 
