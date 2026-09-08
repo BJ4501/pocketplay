@@ -152,10 +152,11 @@ func ParseApk(filePath string) (*ApkInfo, error) {
 // extractIconFromZip 从 APK 中提取最佳图标文件。
 //
 // 解析策略（按优先级）：
-//  阶段 1：解析 resources.arsc 资源表
-//  阶段 2：从 manifest 中提取图标的资源 ID
-//  阶段 3：通过资源表将资源 ID 解析为实际 ZIP 中的文件路径（类似 Android OS 的方式）
-//  阶段 4：回退方案——启发式扫描，按文件名和尺寸匹配
+//
+//	阶段 1：解析 resources.arsc 资源表
+//	阶段 2：从 manifest 中提取图标的资源 ID
+//	阶段 3：通过资源表将资源 ID 解析为实际 ZIP 中的文件路径（类似 Android OS 的方式）
+//	阶段 4：回退方案——启发式扫描，按文件名和尺寸匹配
 func extractIconFromZip(filePath string) []byte {
 	reader, err := zip.OpenReader(filePath)
 	if err != nil {
@@ -260,7 +261,7 @@ func resolveIconFromArsc(reader *zip.ReadCloser, rt *apkparser.ResourceTable, re
 	}
 
 	resType := entry.ResourceType // 如 "mipmap"、"drawable"
-	resKey := entry.Key            // 如 "ic_launcher"
+	resKey := entry.Key           // 如 "ic_launcher"
 	debugf("name matching: 0x%08X → type=%q key=%q", resID, resType, resKey)
 
 	if resType == "" || resKey == "" {
@@ -298,10 +299,10 @@ func resolveIconByKeyMatch(reader *zip.ReadCloser, resType, resKey string) []byt
 	// iconMatch 描述一个匹配到的图标候选文件
 	type iconMatch struct {
 		file   *zip.File
-		size   int64  // 解压后大小
-		is9png bool   // 是否为 .9.png 格式
+		size   int64 // 解压后大小
+		is9png bool  // 是否为 .9.png 格式
 	}
-	var non9Matches []iconMatch   // 普通 PNG 匹配
+	var non9Matches []iconMatch      // 普通 PNG 匹配
 	var ninePatchMatches []iconMatch // Nine-Patch 匹配
 
 	for _, file := range reader.File {
@@ -432,10 +433,11 @@ func stripNinePatchBorder(data []byte) []byte {
 // extractIconFromZipFallback 是 resources.arsc 解析失败时的启发式回退方案。
 //
 // 从 APK ZIP 中扫描所有 res/ 下的图片文件，按以下优先级选择：
-//  阶段 1：已知图标名称（ic_launcher 或 manifest 提示的名称）— 直接匹配
-//  阶段 2：标准 Android 启动图标尺寸（48/72/96/144/192/256/512），选最大
-//  阶段 3：任意正方形图片，选最大
-//  阶段 4：最后手段——选体积最大的文件
+//
+//	阶段 1：已知图标名称（ic_launcher 或 manifest 提示的名称）— 直接匹配
+//	阶段 2：标准 Android 启动图标尺寸（48/72/96/144/192/256/512），选最大
+//	阶段 3：任意正方形图片，选最大
+//	阶段 4：最后手段——选体积最大的文件
 func extractIconFromZipFallback(reader *zip.ReadCloser, iconHint string) []byte {
 	debugf("fallback: scanning ZIP, hint=%q", iconHint)
 
@@ -814,6 +816,7 @@ func resolveStringFromArsc(rt *apkparser.ResourceTable, resID uint32) string {
 	}
 	return s
 }
+
 const typeReference = 0x01
 
 // =============================================================================
@@ -843,8 +846,8 @@ func getImageDimensions(data []byte, filename string) (int, int) {
 	if strings.HasSuffix(filename, ".webp") && len(data) >= 30 {
 		if string(data[12:16]) == "VP8 " && len(data) >= 30 {
 			// 有损 WebP（VP8）：宽高在字节 26-29
-			w := int(data[26]) | (int(data[27]) & 0x3F) << 8
-			h := int(data[28]) | (int(data[29]) & 0x3F) << 8
+			w := int(data[26]) | (int(data[27])&0x3F)<<8
+			h := int(data[28]) | (int(data[29])&0x3F)<<8
 			return w, h
 		}
 		if string(data[12:16]) == "VP8X" && len(data) >= 30 {
@@ -919,14 +922,16 @@ func extractManifestInfo(data []byte, info *ApkInfo) error {
 // AXML（Android Binary XML）由多个 chunk 组成，每个 chunk 有类型标识和大小头。
 //
 // 常见 chunk 类型：
-//   0x00080003 - RES_XML_TYPE：文档包装 chunk
-//   0x00080180 - RES_XML_RESOURCE_MAP：资源 ID 映射
-//   0x001C0001 - RES_STRING_POOL_TYPE：字符串池
-//   0x00100100 - RES_XML_START_NAMESPACE：命名空间开始
-//   0x00100101 - RES_XML_END_NAMESPACE：命名空间结束
-//   0x00100102 - RES_XML_START_ELEMENT：元素开始
-//   0x00100103 - RES_XML_END_ELEMENT：元素结束
-//   0x00100104 - RES_XML_CDATA：文本节点
+//
+//	0x00080003 - RES_XML_TYPE：文档包装 chunk
+//	0x00080180 - RES_XML_RESOURCE_MAP：资源 ID 映射
+//	0x001C0001 - RES_STRING_POOL_TYPE：字符串池
+//	0x00100100 - RES_XML_START_NAMESPACE：命名空间开始
+//	0x00100101 - RES_XML_END_NAMESPACE：命名空间结束
+//	0x00100102 - RES_XML_START_ELEMENT：元素开始
+//	0x00100103 - RES_XML_END_ELEMENT：元素结束
+//	0x00100104 - RES_XML_CDATA：文本节点
+//
 // =============================================================================
 const (
 	resXMLType         = 0x00080003 // 文档包装 chunk
@@ -1022,13 +1027,14 @@ func parseAXML(data []byte) (*parsedAXML, error) {
 // parseStringPool 解析字符串池 chunk。
 //
 // 字符串池 chunk 布局（chunk header 之后）：
-//   +8:  stringCount  (uint32) — 字符串数量
-//   +12: styleCount   (uint32) — 样式数量
-//   +16: flags        (uint32) — bit 8=1 表示 UTF-8 编码，否则 UTF-16LE
-//   +20: stringsStart (uint32) — 字符串数据区相对于 chunk 起始的偏移
-//   +24: stylesStart  (uint32) — 样式数据区相对于 chunk 起始的偏移
-//   之后是 stringCount 个 uint32 偏移数组
-//   再之后是实际的字符串数据
+//
+//	+8:  stringCount  (uint32) — 字符串数量
+//	+12: styleCount   (uint32) — 样式数量
+//	+16: flags        (uint32) — bit 8=1 表示 UTF-8 编码，否则 UTF-16LE
+//	+20: stringsStart (uint32) — 字符串数据区相对于 chunk 起始的偏移
+//	+24: stylesStart  (uint32) — 样式数据区相对于 chunk 起始的偏移
+//	之后是 stringCount 个 uint32 偏移数组
+//	再之后是实际的字符串数据
 func parseStringPool(data []byte) ([]string, error) {
 	if len(data) < 28 {
 		return nil, fmt.Errorf("string pool chunk too short")
@@ -1040,15 +1046,15 @@ func parseStringPool(data []byte) ([]string, error) {
 	}
 
 	pos := 8
-	stringCount := readU32(data, pos)   // 字符串数量
+	stringCount := readU32(data, pos) // 字符串数量
 	pos += 4
-	styleCount := readU32(data, pos)    // 样式数量
+	styleCount := readU32(data, pos) // 样式数量
 	pos += 4
-	flags := readU32(data, pos)         // 编码标志
+	flags := readU32(data, pos) // 编码标志
 	pos += 4
-	stringsStart := readU32(data, pos)  // 字符串数据起始偏移
+	stringsStart := readU32(data, pos) // 字符串数据起始偏移
 	pos += 4
-	stylesStart := readU32(data, pos)   // 样式数据起始偏移
+	stylesStart := readU32(data, pos) // 样式数据起始偏移
 	_ = stylesStart
 	pos += 4
 
@@ -1136,28 +1142,29 @@ func parseStringPool(data []byte) ([]string, error) {
 //
 // ResXMLTreeElement（StartElement）chunk 布局（8 字节 ResChunkHeader 之后）：
 //
-//   ResXMLTreeNode (8 字节):
-//     +8:  lineNum (uint32)    行号
-//     +12: comment (uint32)    注释索引
-//   ResXMLTreeAttrExt (20 字节):
-//     +16: ns (uint32)         命名空间索引
-//     +20: name (uint32)       元素名索引
-//     +24: attrStart (uint16)  属性数组起始偏移（相对于 +16）
-//     +26: attrSize (uint16)   每个属性的大小（通常 20 字节）
-//     +28: attrCount (uint16)  属性数量
-//     +30: idAttr (uint16)     id 属性索引
-//     +32: classAttr (uint16)  class 属性索引
-//     +34: styleAttr (uint16)  style 属性索引
-//   属性数组起始位置: pos + 16 + attrStart（通常是 pos+36）
+//	ResXMLTreeNode (8 字节):
+//	  +8:  lineNum (uint32)    行号
+//	  +12: comment (uint32)    注释索引
+//	ResXMLTreeAttrExt (20 字节):
+//	  +16: ns (uint32)         命名空间索引
+//	  +20: name (uint32)       元素名索引
+//	  +24: attrStart (uint16)  属性数组起始偏移（相对于 +16）
+//	  +26: attrSize (uint16)   每个属性的大小（通常 20 字节）
+//	  +28: attrCount (uint16)  属性数量
+//	  +30: idAttr (uint16)     id 属性索引
+//	  +32: classAttr (uint16)  class 属性索引
+//	  +34: styleAttr (uint16)  style 属性索引
+//	属性数组起始位置: pos + 16 + attrStart（通常是 pos+36）
 //
 // 每个 ResXMLTreeAttribute (20 字节):
-//     +0:  ns (uint32)              命名空间索引
-//     +4:  name (uint32)            属性名索引
-//     +8:  rawValue (uint32)        原始字符串值索引（~0 表示无）
-//     +12: typedValue.Size (uint16) 固定为 8
-//     +14: typedValue.Reserved0 (uint8) 固定为 0
-//     +15: typedValue.DataType (uint8)  — 0x03=字符串, 0x10=十进制, 0x11=十六进制, 0x12=布尔
-//     +16: typedValue.Data (uint32)    类型化数据值
+//
+//	+0:  ns (uint32)              命名空间索引
+//	+4:  name (uint32)            属性名索引
+//	+8:  rawValue (uint32)        原始字符串值索引（~0 表示无）
+//	+12: typedValue.Size (uint16) 固定为 8
+//	+14: typedValue.Reserved0 (uint8) 固定为 0
+//	+15: typedValue.DataType (uint8)  — 0x03=字符串, 0x10=十进制, 0x11=十六进制, 0x12=布尔
+//	+16: typedValue.Data (uint32)    类型化数据值
 func extractManifestAttribute(axml *parsedAXML, data []byte, attrName string) string {
 	pos := 0
 	for pos+8 <= len(data) {

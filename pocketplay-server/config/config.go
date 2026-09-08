@@ -19,8 +19,8 @@ type Config struct {
 
 func Load() *Config {
 	return &Config{
-		Port:             getEnv("PORT", "8080"),
-		DBPath:           getEnv("DB_PATH", "data/pocketplay.db"),
+		Port:   getEnv("PORT", "8080"),
+		DBPath: getEnv("DB_PATH", "data/pocketplay.db"),
 		// JWT_SECRET 为空时，启动阶段会优先读取 DB 中的 jwt_secret，
 		// 若仍为空则随机生成并持久化到 settings 表（详见 database.ResolveJWTSecret）。
 		JWTSecret:        getEnv("JWT_SECRET", ""),
