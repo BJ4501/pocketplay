@@ -43,7 +43,13 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,ico,json}'],
         runtimeCaching: [
           {
-            urlPattern: /^https?:\/\/.*\/api\/.*/i,
+            // APK 下载绝不缓存：单个包可达数百 MB，会瞬间塞满 Cache Storage
+            urlPattern: /\/api\/download\//i,
+            handler: 'NetworkOnly',
+          },
+          {
+            // 仅缓存应用浏览与公开设置类 GET 接口
+            urlPattern: /\/api\/(apps|settings\/public)/i,
             handler: 'NetworkFirst',
             options: {
               cacheName: 'api-cache',
