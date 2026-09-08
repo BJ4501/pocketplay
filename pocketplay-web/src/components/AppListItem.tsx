@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import type { AppInfo } from '@/types/app'
 import { formatFileSize } from '@/utils/format'
 import { appsService } from '@/services/apps'
+import { AppIcon } from '@/components/AppIcon'
 import { Download } from 'lucide-react'
 
 interface AppListItemProps {
@@ -21,15 +22,11 @@ export function AppListItem({ app }: AppListItemProps) {
     >
       {/* Icon */}
       <div className="w-14 h-14 rounded-xl bg-surface border border-border flex items-center justify-center shrink-0 p-1.5">
-        {app.icon_path ? (
-          <img
-            src={appsService.getIconUrl(app.id)}
-            alt={app.name}
-            className="w-full h-full object-contain"
-          />
-        ) : (
-          <span className="text-lg font-bold text-primary">{app.name.charAt(0)}</span>
-        )}
+        <AppIcon
+          src={app.icon_path ? appsService.getIconUrl(app.id) : undefined}
+          name={app.name}
+          letterClassName="text-lg font-bold text-primary"
+        />
       </div>
 
       {/* Info */}

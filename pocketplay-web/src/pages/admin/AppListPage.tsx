@@ -4,6 +4,7 @@ import { AdminLayout } from "@/layouts/AdminLayout";
 import { useResponsive } from "@/hooks/useResponsive";
 import { Pagination } from "@/components/Pagination";
 import { Spinner } from "@/components/Spinner";
+import { AppIcon } from "@/components/AppIcon";
 import { appsService } from "@/services/apps";
 import type { AppInfo } from "@/types/app";
 import { Plus, Pencil, Layers, Trash2 } from "lucide-react";
@@ -72,17 +73,11 @@ export default function AppListPage() {
               >
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-lg bg-surface border border-border flex items-center justify-center shrink-0 p-1">
-                    {app.icon_path ? (
-                      <img
-                        src={appsService.getIconUrl(app.id)}
-                        alt={app.name}
-                        className="w-full h-full object-contain"
-                      />
-                    ) : (
-                      <span className="text-sm font-bold text-primary">
-                        {app.name.charAt(0)}
-                      </span>
-                    )}
+                    <AppIcon
+                      src={app.icon_path ? appsService.getIconUrl(app.id) : undefined}
+                      name={app.name}
+                      letterClassName="text-sm font-bold text-primary"
+                    />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="font-medium text-sm truncate">
@@ -185,17 +180,11 @@ export default function AppListPage() {
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
                       <div className="w-8 h-8 rounded-lg bg-surface border border-border flex items-center justify-center shrink-0 p-1">
-                        {app.icon_path ? (
-                          <img
-                            src={appsService.getIconUrl(app.id)}
-                            alt={app.name}
-                            className="w-full h-full object-contain"
-                          />
-                        ) : (
-                          <span className="text-xs font-bold text-primary">
-                            {app.name.charAt(0)}
-                          </span>
-                        )}
+                        <AppIcon
+                          src={app.icon_path ? appsService.getIconUrl(app.id) : undefined}
+                          name={app.name}
+                          letterClassName="text-xs font-bold text-primary"
+                        />
                       </div>
                       <span className="font-medium">{app.name}</span>
                     </div>

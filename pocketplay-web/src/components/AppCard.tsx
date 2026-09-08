@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import type { AppInfo } from '@/types/app'
 import { appsService } from '@/services/apps'
 import { triggerDownload } from '@/utils/download'
+import { AppIcon } from '@/components/AppIcon'
 import { Download } from 'lucide-react'
 
 interface AppCardProps {
@@ -30,15 +31,11 @@ export function AppCard({ app }: AppCardProps) {
       {/* Icon + name + package */}
       <div className="flex items-center gap-3">
         <div className="w-14 h-14 rounded-lg bg-surface border border-border flex items-center justify-center shrink-0 p-1.5">
-          {app.icon_path ? (
-            <img
-              src={appsService.getIconUrl(app.id)}
-              alt={app.name}
-              className="w-full h-full object-contain"
-            />
-          ) : (
-            <span className="text-xl font-bold text-primary">{app.name.charAt(0)}</span>
-          )}
+          <AppIcon
+            src={app.icon_path ? appsService.getIconUrl(app.id) : undefined}
+            name={app.name}
+            letterClassName="text-xl font-bold text-primary"
+          />
         </div>
         <div className="min-w-0">
           <h3 className="font-bold text-text-primary truncate">{app.name}</h3>
