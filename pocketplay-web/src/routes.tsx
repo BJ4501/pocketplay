@@ -8,6 +8,7 @@ const AppDetailPage = lazy(() => import('@/pages/AppDetailPage'))
 const LoginPage = lazy(() => import('@/pages/LoginPage'))
 const OfflinePage = lazy(() => import('@/pages/OfflinePage'))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'))
+const ChangePasswordPage = lazy(() => import('@/pages/ChangePasswordPage'))
 
 // Admin pages
 const AppListPage = lazy(() => import('@/pages/admin/AppListPage'))
@@ -35,6 +36,14 @@ export default function AppRoutes() {
           <Route path="/app/:id" element={<AppDetailPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/offline" element={<OfflinePage />} />
+          <Route
+            path="/account/password"
+            element={
+              <AuthGuard>
+                <ChangePasswordPage />
+              </AuthGuard>
+            }
+          />
 
           {/* Admin routes */}
           <Route

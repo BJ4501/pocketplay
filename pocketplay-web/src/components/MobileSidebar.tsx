@@ -1,7 +1,7 @@
 import { useAtom } from 'jotai'
 import { mobileMenuOpenAtom } from '@/atoms/ui'
 import { Link } from 'react-router-dom'
-import { X, Settings, LogOut, Home } from 'lucide-react'
+import { X, Settings, LogOut, Home, KeyRound } from 'lucide-react'
 
 interface MobileSidebarProps {
   isLoggedIn: boolean
@@ -67,6 +67,16 @@ export function MobileSidebar({ isLoggedIn, isAdmin, username, onLogout }: Mobil
               >
                 <Settings size={18} />
                 管理后台
+              </Link>
+            )}
+            {isLoggedIn && (
+              <Link
+                to="/account/password"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-text-secondary hover:bg-surface"
+              >
+                <KeyRound size={18} />
+                修改密码
               </Link>
             )}
           </nav>

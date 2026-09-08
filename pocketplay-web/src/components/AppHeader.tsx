@@ -5,7 +5,7 @@ import { useAtom, useAtomValue } from 'jotai'
 import { searchQueryAtom } from '@/atoms/apps'
 import { siteNameAtom } from '@/atoms/settings'
 import { mobileMenuOpenAtom, themeAtom } from '@/atoms/ui'
-import { Search, Menu, Settings, LogOut, Sun, Moon } from 'lucide-react'
+import { Search, Menu, Settings, LogOut, Sun, Moon, KeyRound } from 'lucide-react'
 import { useState, useRef, useEffect } from 'react'
 
 export function AppHeader() {
@@ -103,6 +103,14 @@ export function AppHeader() {
                       <div className="text-sm font-medium">{user.username}</div>
                       <div className="text-xs text-text-secondary">{user.role}</div>
                     </div>
+                    <Link
+                      to="/account/password"
+                      onClick={() => setShowDropdown(false)}
+                      className="w-full flex items-center gap-2 px-3 py-2 text-sm text-text-secondary hover:bg-surface transition-colors"
+                    >
+                      <KeyRound size={14} />
+                      修改密码
+                    </Link>
                     <button
                       onClick={handleLogout}
                       className="w-full flex items-center gap-2 px-3 py-2 text-sm text-text-secondary hover:bg-surface transition-colors"
