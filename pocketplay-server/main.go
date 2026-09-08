@@ -1,11 +1,16 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
+	"time"
 
 	"pocketplay-server/config"
 	"pocketplay-server/database"
@@ -66,7 +71,33 @@ func main() {
 	siteName := database.GetSetting(utils.SettingSiteName, utils.DefaultSiteName)
 	log.Printf("Server starting on port %s", cfg.Port)
 	log.Printf("Site name: %s | Access mode: %s", siteName, accessMode)
-	if err := r.Run(":" + cfg.Port); err != nil {
-		log.Fatalf("Failed to start server: %v", err)
+
+	// 显式配置 http.Server：
+	//   - ReadHeaderTimeout 防慢速请求头攻击；IdleTimeout 回收空闲 keep-alive 连接。
+	//   - 不设 ReadTimeout/WriteTimeout，避免大文件上传/下载被整体超时中断。
+	srv := &http.Server{
+		Addr:              ":" + cfg.Port,
+		Handler:           r,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       120 * time.Second,
 	}
+
+	go func() {
+		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("Failed to start server: %v", err)
+		}
+	}()
+
+	// 优雅关闭：收到 SIGINT/SIGTERM 后给在途请求最多 30s 收尾，避免 docker stop 直接掐断。
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	<-quit
+	log.Println("Shutting down server...")
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(ctx); err != nil {
+		log.Printf("Server forced to shutdown: %v", err)
+	}
+	log.Println("Server exited")
 }
