@@ -26,11 +26,12 @@ api.interceptors.response.use(
   },
   (error) => {
     if (error.response?.status === 401) {
+      // 只清凭证并广播事件，由 AuthProvider/AuthGuard 通过 SPA 路由跳转，
+      // 不做整页 window.location 跳转（避免丢失 SPA 状态与明显闪烁）。
       localStorage.removeItem('token')
       localStorage.removeItem('user')
-      // Redirect to login if not already there
-      if (window.location.pathname !== '/login') {
-        window.location.href = '/login'
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('auth:unauthorized'))
       }
     }
     const message = error.response?.data?.message || error.message || '网络错误'

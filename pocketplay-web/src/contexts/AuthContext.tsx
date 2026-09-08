@@ -69,6 +69,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  // 监听 api 层广播的 401 事件：清除登录态，交由 AuthGuard 走 SPA 路由跳转
+  useEffect(() => {
+    const onUnauthorized = () => setUser(null)
+    window.addEventListener('auth:unauthorized', onUnauthorized)
+    return () => window.removeEventListener('auth:unauthorized', onUnauthorized)
+  }, [])
+
   const login = useCallback(async (data: LoginRequest) => {
     const res = await authService.login(data)
     const { token, user_id, username, role } = res.data.data
