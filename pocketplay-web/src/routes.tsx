@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Outlet } from 'react-router-dom'
 import { Suspense, lazy } from 'react'
 import { AuthGuard } from '@/components/AuthGuard'
 
@@ -45,55 +45,21 @@ export default function AppRoutes() {
             }
           />
 
-          {/* Admin routes */}
+          {/* Admin routes：统一由带 Outlet 的布局路由做管理员守卫 */}
           <Route
-            path="/admin"
             element={
               <AuthGuard requireAdmin>
-                <AppListPage />
+                <Outlet />
               </AuthGuard>
             }
-          />
-          <Route
-            path="/admin/upload"
-            element={
-              <AuthGuard requireAdmin>
-                <UploadPage />
-              </AuthGuard>
-            }
-          />
-          <Route
-            path="/admin/edit/:id"
-            element={
-              <AuthGuard requireAdmin>
-                <EditPage />
-              </AuthGuard>
-            }
-          />
-          <Route
-            path="/admin/versions/:id"
-            element={
-              <AuthGuard requireAdmin>
-                <VersionPage />
-              </AuthGuard>
-            }
-          />
-          <Route
-            path="/admin/users"
-            element={
-              <AuthGuard requireAdmin>
-                <UserPage />
-              </AuthGuard>
-            }
-          />
-          <Route
-            path="/admin/settings"
-            element={
-              <AuthGuard requireAdmin>
-                <SettingsPage />
-              </AuthGuard>
-            }
-          />
+          >
+            <Route path="/admin" element={<AppListPage />} />
+            <Route path="/admin/upload" element={<UploadPage />} />
+            <Route path="/admin/edit/:id" element={<EditPage />} />
+            <Route path="/admin/versions/:id" element={<VersionPage />} />
+            <Route path="/admin/users" element={<UserPage />} />
+            <Route path="/admin/settings" element={<SettingsPage />} />
+          </Route>
 
           {/* Fallback */}
           <Route path="*" element={<NotFoundPage />} />
