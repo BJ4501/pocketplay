@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo } from 'react'
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { AdminLayout } from '@/layouts/AdminLayout'
 import { appsService } from '@/services/apps'
@@ -24,6 +24,7 @@ export default function UploadPage() {
   const [result, setResult] = useState<ParseResult | null>(null)
   const [existingCategories, setExistingCategories] = useState<string[]>([])
   const [maxUploadSize, setMaxUploadSize] = useState<number | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const { isMobile } = useResponsive()
   const navigate = useNavigate()
 
@@ -170,17 +171,19 @@ export default function UploadPage() {
               ? 'border-primary bg-primary/5'
               : 'border-border hover:border-primary/50 hover:bg-surface'
           }`}
-          onClick={() => {
-            const input = document.createElement('input')
-            input.type = 'file'
-            input.accept = '.apk'
-            input.onchange = (e) => {
-              const f = (e.target as HTMLInputElement).files?.[0]
-              if (f) handleFile(f)
-            }
-            input.click()
-          }}
+          onClick={() => fileInputRef.current?.click()}
         >
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".apk"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) handleFile(f)
+              e.target.value = '' // 允许再次选择同一文件
+            }}
+          />
           <UploadCloud size={isMobile ? 36 : 48} className="text-text-muted" />
           <p className="text-text-secondary">
             拖拽 APK 文件到此处上传，或<span className="text-primary">点击选择文件</span>
