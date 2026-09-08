@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync"
 
 	"pocketplay-server/config"
 	"pocketplay-server/models"
@@ -15,6 +16,13 @@ import (
 )
 
 var DB *gorm.DB
+
+// settings 进程内缓存：AccessModeMiddleware / GetPublicSettings 等每请求都会读设置，
+// SQLite 在机械盘上并非免费。命中即读内存，SetSetting 时同步刷新，保证仍是即时的。
+var (
+	settingsCache   = make(map[string]string)
+	settingsCacheMu sync.RWMutex
+)
 
 func Init(cfg *config.Config) {
 	dir := filepath.Dir(cfg.DBPath)
@@ -79,16 +87,34 @@ func seedDefaultSettings(cfg *config.Config) {
 	}
 }
 
-// GetSetting 从数据库读取配置值，key 不存在时返回 fallback
+// GetSetting 从缓存/数据库读取配置值，key 不存在时返回 fallback。
+// 命中缓存直接返回；未命中则查库并回填缓存（缺失的 key 不缓存，避免污染）。
 func GetSetting(key, fallback string) string {
+	settingsCacheMu.RLock()
+	if v, ok := settingsCache[key]; ok {
+		settingsCacheMu.RUnlock()
+		return v
+	}
+	settingsCacheMu.RUnlock()
+
 	var setting models.Setting
 	if DB.Where("key = ?", key).First(&setting).Error != nil {
 		return fallback
 	}
+
+	settingsCacheMu.Lock()
+	settingsCache[key] = setting.Value
+	settingsCacheMu.Unlock()
 	return setting.Value
 }
 
-// SetSetting 写入或更新配置值到数据库，返回可能的错误供调用方处理
+// SetSetting 写入或更新配置值到数据库，成功后刷新缓存；返回可能的错误供调用方处理
 func SetSetting(key, value string) error {
-	return DB.Where(models.Setting{Key: key}).Assign(models.Setting{Value: value}).FirstOrCreate(&models.Setting{}).Error
+	if err := DB.Where(models.Setting{Key: key}).Assign(models.Setting{Value: value}).FirstOrCreate(&models.Setting{}).Error; err != nil {
+		return err
+	}
+	settingsCacheMu.Lock()
+	settingsCache[key] = value
+	settingsCacheMu.Unlock()
+	return nil
 }
