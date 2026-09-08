@@ -156,6 +156,10 @@ func serveFrontend() gin.HandlerFunc {
 		// 请求的文件存在则直接返回
 		requestedPath := filepath.Join(frontendDistPath, c.Request.URL.Path)
 		if info, err := os.Stat(requestedPath); err == nil && !info.IsDir() {
+			// Vite 产物 /assets/* 带内容哈希，文件名变则内容变，可长期强缓存
+			if strings.HasPrefix(c.Request.URL.Path, "/assets/") {
+				c.Header("Cache-Control", "public, max-age=31536000, immutable")
+			}
 			fileServer.ServeHTTP(c.Writer, c.Request)
 			return
 		}
