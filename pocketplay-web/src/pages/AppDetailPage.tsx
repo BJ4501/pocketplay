@@ -11,6 +11,7 @@ export default function AppDetailPage() {
   const { id } = useParams<{ id: string }>()
   const [app, setApp] = useState<AppInfo | null>(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const { isMobile } = useResponsive()
 
   useEffect(() => {
@@ -19,11 +20,13 @@ export default function AppDetailPage() {
 
   const loadApp = async (appId: number) => {
     setLoading(true)
+    setError(null)
     try {
       const res = await appsService.getById(appId)
       setApp(res.data.data)
     } catch (err) {
-      console.error('Failed to load app:', err)
+      setApp(null)
+      setError(err instanceof Error ? err.message : '网络错误')
     } finally {
       setLoading(false)
     }
@@ -47,8 +50,19 @@ export default function AppDetailPage() {
     return (
       <MainLayout>
         <div className="text-center py-20">
-          <h2 className="text-xl font-bold mb-2">应用不存在</h2>
-          <Link to="/" className="text-primary hover:underline">返回首页</Link>
+          <h2 className="text-xl font-bold mb-2">{error ? '加载失败' : '应用不存在'}</h2>
+          {error && <p className="text-sm text-danger mb-3">{error}</p>}
+          <div className="flex items-center justify-center gap-3">
+            {error && id && (
+              <button
+                onClick={() => loadApp(parseInt(id))}
+                className="px-4 h-9 text-sm border border-border rounded-lg hover:bg-surface transition-colors"
+              >
+                重试
+              </button>
+            )}
+            <Link to="/" className="text-primary hover:underline">返回首页</Link>
+          </div>
         </div>
       </MainLayout>
     )

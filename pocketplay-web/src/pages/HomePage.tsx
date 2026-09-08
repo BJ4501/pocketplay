@@ -17,6 +17,7 @@ export default function HomePage() {
   const [apps, setApps] = useState<AppInfo[]>([])
   const [categories, setCategories] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
 
@@ -36,6 +37,7 @@ export default function HomePage() {
 
   const loadApps = async () => {
     setLoading(true)
+    setError(null)
     try {
       const res = await appsService.list({
         search: debouncedSearch || undefined,
@@ -46,7 +48,8 @@ export default function HomePage() {
       setApps(res.data.data?.apps || [])
       setTotal(res.data.data?.total || 0)
     } catch (err) {
-      console.error('Failed to load apps:', err)
+      setApps([])
+      setError(err instanceof Error ? err.message : '网络错误')
     } finally {
       setLoading(false)
     }
@@ -104,7 +107,7 @@ export default function HomePage() {
         </div>
 
         {/* App grid */}
-        <AppGrid apps={apps} loading={loading} />
+        <AppGrid apps={apps} loading={loading} error={error} onRetry={loadApps} />
 
         <Pagination page={page} pageSize={PAGE_SIZE} total={total} onChange={setPage} />
       </div>
