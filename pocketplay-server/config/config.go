@@ -1,6 +1,7 @@
 package config
 
 import (
+	"log"
 	"os"
 	"strconv"
 )
@@ -40,6 +41,9 @@ func getEnv(key, fallback string) string {
 	return fallback
 }
 
+// 以下 getEnv* 在环境变量存在但格式非法时直接 log.Fatalf 退出，
+// 而不是静默回退默认值，避免配置写错（如 MAX_UPLOAD_SIZE=1G）被悄悄忽略。
+
 func getEnvInt(key string, fallback int) int {
 	v := os.Getenv(key)
 	if v == "" {
@@ -47,7 +51,7 @@ func getEnvInt(key string, fallback int) int {
 	}
 	i, err := strconv.Atoi(v)
 	if err != nil {
-		return fallback
+		log.Fatalf("环境变量 %s=%q 不是合法整数: %v", key, v, err)
 	}
 	return i
 }
@@ -59,7 +63,7 @@ func getEnvInt64(key string, fallback int64) int64 {
 	}
 	i, err := strconv.ParseInt(v, 10, 64)
 	if err != nil {
-		return fallback
+		log.Fatalf("环境变量 %s=%q 不是合法整数: %v", key, v, err)
 	}
 	return i
 }
@@ -71,7 +75,7 @@ func getEnvBool(key string, fallback bool) bool {
 	}
 	b, err := strconv.ParseBool(v)
 	if err != nil {
-		return fallback
+		log.Fatalf("环境变量 %s=%q 不是合法布尔值: %v", key, v, err)
 	}
 	return b
 }
