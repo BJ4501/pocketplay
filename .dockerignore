@@ -2,9 +2,14 @@ node_modules/
 **/node_modules/
 *.exe
 .git/
+.github/
 .vscode/
 .idea/
 docs/
+*.md
+Makefile
+docker-compose.yml
+.gitignore
 pocketplay-server/data/uploads/
 pocketplay-server/data/*.db
 pocketplay-server/data/*.db-journal
