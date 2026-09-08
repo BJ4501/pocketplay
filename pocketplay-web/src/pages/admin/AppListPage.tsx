@@ -2,24 +2,32 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AdminLayout } from "@/layouts/AdminLayout";
 import { useResponsive } from "@/hooks/useResponsive";
+import { Pagination } from "@/components/Pagination";
 import { appsService } from "@/services/apps";
 import type { AppInfo } from "@/types/app";
 import { Plus, Pencil, Layers, Trash2 } from "lucide-react";
 
+const PAGE_SIZE = 20;
+
 export default function AppListPage() {
   const [apps, setApps] = useState<AppInfo[]>([]);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const { isMobile } = useResponsive();
   const navigate = useNavigate();
 
   useEffect(() => {
     loadApps();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page]);
 
   const loadApps = async () => {
+    setLoading(true);
     try {
-      const res = await appsService.list({ page_size: 100 });
+      const res = await appsService.list({ page, page_size: PAGE_SIZE });
       setApps(res.data.data?.apps || []);
+      setTotal(res.data.data?.total || 0);
     } catch (err) {
       console.error("Failed to load apps:", err);
     } finally {
@@ -33,6 +41,7 @@ export default function AppListPage() {
     try {
       await appsService.delete(app.id);
       setApps((prev) => prev.filter((a) => a.id !== app.id));
+      setTotal((t) => Math.max(0, t - 1));
     } catch (err: any) {
       alert(err.message || "删除失败");
     }
@@ -115,6 +124,13 @@ export default function AppListPage() {
               </div>
             ))
           )}
+
+          <Pagination
+            page={page}
+            pageSize={PAGE_SIZE}
+            total={total}
+            onChange={setPage}
+          />
         </div>
       </AdminLayout>
     );
@@ -235,6 +251,13 @@ export default function AppListPage() {
           </table>
         </div>
       )}
+
+      <Pagination
+        page={page}
+        pageSize={PAGE_SIZE}
+        total={total}
+        onChange={setPage}
+      />
     </AdminLayout>
   );
 }

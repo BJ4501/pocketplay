@@ -4,8 +4,11 @@ import { searchQueryAtom, categoryFilterAtom } from '@/atoms/apps'
 import { useDebounce } from '@/hooks/useDebounce'
 import { appsService } from '@/services/apps'
 import { AppGrid } from '@/components/AppGrid'
+import { Pagination } from '@/components/Pagination'
 import { MainLayout } from '@/layouts/MainLayout'
 import type { AppInfo } from '@/types/app'
+
+const PAGE_SIZE = 20
 
 export default function HomePage() {
   const [searchQuery] = useAtom(searchQueryAtom)
@@ -14,15 +17,22 @@ export default function HomePage() {
   const [apps, setApps] = useState<AppInfo[]>([])
   const [categories, setCategories] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
+  const [page, setPage] = useState(1)
+  const [total, setTotal] = useState(0)
 
   useEffect(() => {
     loadCategories()
   }, [])
 
+  // 搜索词或分类变化时回到第一页
+  useEffect(() => {
+    setPage(1)
+  }, [debouncedSearch, categoryFilter])
+
   useEffect(() => {
     loadApps()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedSearch, categoryFilter])
+  }, [debouncedSearch, categoryFilter, page])
 
   const loadApps = async () => {
     setLoading(true)
@@ -30,8 +40,11 @@ export default function HomePage() {
       const res = await appsService.list({
         search: debouncedSearch || undefined,
         category: categoryFilter || undefined,
+        page,
+        page_size: PAGE_SIZE,
       })
       setApps(res.data.data?.apps || [])
+      setTotal(res.data.data?.total || 0)
     } catch (err) {
       console.error('Failed to load apps:', err)
     } finally {
@@ -86,12 +99,14 @@ export default function HomePage() {
             {searchQuery ? `搜索: "${searchQuery}"` : '所有应用'}
           </h2>
           <span className="text-sm text-text-secondary">
-            共 {apps.length} 个应用
+            共 {total} 个应用
           </span>
         </div>
 
         {/* App grid */}
         <AppGrid apps={apps} loading={loading} />
+
+        <Pagination page={page} pageSize={PAGE_SIZE} total={total} onChange={setPage} />
       </div>
     </MainLayout>
   )
