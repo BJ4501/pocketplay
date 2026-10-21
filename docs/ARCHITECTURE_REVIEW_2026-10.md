@@ -28,7 +28,7 @@
 | 阶段 0 止血 | ✅ 完成 | 0.1 复合索引 + 历史库修正（`schema_fix_test.go`）；0.2 `MobileSidebar` 全局挂载；0.3 `DeleteVersion` 事务化 + 图标重指，`SetDefaultVersion` 同步应用图标；0.4 `AppIcon` 加载失败兜底，详情页/上传页改用 `AppIcon` |
 | 阶段 1 加固 | ✅ 完成（1.9 部分） | 1.1 鉴权查库 + `TokenVersion`（改密码吊销旧 token 并返回新 token）；1.2 `?token=` 仅限图标/下载 GET；1.3 `TRUSTED_PROXIES` + 限流条目回收；1.4 上传错误脱敏、残留文件 409；1.5 `ApiError.status`，仅 401/403 登出；1.6 `useLogout` + `queryClient.clear()`，去掉整页刷新；1.7 详情页默认版本回退；1.8 `useConfirm` 并发保护；1.9 已做站点名校验、空分类过滤、`.apk` 大小写、分页回退、包名不符提醒；1.10 CI push/PR 触发 |
 | 阶段 1 遗留 | ⬜ | §2.13 中 `CreateUser` 并发撞唯一索引返回 500、Range 请求重复计数下载量、回退扫描全量解压图片、PNG 签名校验、`SettingsPage` 字符串嗅探、PWA manifest 名称、首屏主题闪烁 |
-| 阶段 2 重构 | ⬜ | 见 §5 |
+| 阶段 2 重构 | ⬜ | 详细任务卡见 [`PHASE2_REFACTOR_PLAN.md`](./PHASE2_REFACTOR_PLAN.md)（以该文为准，§5 阶段 2 仅为概要） |
 | 阶段 3 测试 | 🔄 | 已新增 `middleware/authenticate_test.go`（鉴权矩阵）、`handlers/versions_test.go`（版本删除/默认版本）；其余未开始 |
 
 端到端验证（真实服务进程 + `curl`）：两个不同应用共用 versionCode 上传均 200、同应用重复 400；`login_required` 下 `POST /users?token=` 401、图标 `?token=` 200；改密码后旧 token 401、新 token 200；伪造随机 XFF 连续错误登录第 6 次起 429。
