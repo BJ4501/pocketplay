@@ -35,6 +35,16 @@ func accessLogFormatter(p gin.LogFormatterParams) string {
 		p.StatusCode, p.Latency, p.ClientIP, p.Method, path)
 }
 
+// ensureStorageDirs 确保 APK 与图标存储目录存在，创建失败时终止启动。
+func ensureStorageDirs(uploadDir string) {
+	for _, sub := range []string{utils.ApkSubDir, utils.IconSubDir} {
+		dir := filepath.Join(uploadDir, sub)
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			log.Fatalf("Failed to create storage directory %s: %v", dir, err)
+		}
+	}
+}
+
 func main() {
 	// 加载配置
 	cfg := config.Load()
@@ -42,9 +52,7 @@ func main() {
 	// 设置 APK 解析调试模式
 	services.SetDebugMode(cfg.DebugAPK)
 
-	// 确保存储目录存在
-	os.MkdirAll(filepath.Join(cfg.UploadDir, utils.ApkSubDir), 0755)
-	os.MkdirAll(filepath.Join(cfg.UploadDir, utils.IconSubDir), 0755)
+	ensureStorageDirs(cfg.UploadDir)
 
 	// 初始化数据库
 	database.Init(cfg)
@@ -63,6 +71,11 @@ func main() {
 
 	// 初始化 Gin：使用自定义访问日志（剥离 query）+ Recovery，而非 gin.Default()
 	r := gin.New()
+	// Gin 默认信任所有代理，任何人都能用伪造的 X-Forwarded-For 冒充任意 IP；
+	// 只信任显式配置的代理（未配置时为 nil，即一个都不信任）。
+	if err := r.SetTrustedProxies(cfg.TrustedProxies); err != nil {
+		log.Fatalf("Invalid TRUSTED_PROXIES: %v", err)
+	}
 	r.Use(gin.LoggerWithFormatter(accessLogFormatter), gin.Recovery())
 	routes.Setup(r, cfg)
 

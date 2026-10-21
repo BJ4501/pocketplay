@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 
 interface PaginationProps {
@@ -9,8 +10,14 @@ interface PaginationProps {
 
 // Pagination 提供简单的上一页/下一页分页控件。
 // total<=pageSize 时不渲染（无需分页）。
+// 当前页超出总页数（如删掉末页最后一条）时自动回退到最后一页，避免停在空白页。
 export function Pagination({ page, pageSize, total, onChange }: PaginationProps) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
+
+  useEffect(() => {
+    if (total > 0 && page > totalPages) onChange(totalPages)
+  }, [page, total, totalPages, onChange])
+
   if (total <= pageSize) return null
 
   return (

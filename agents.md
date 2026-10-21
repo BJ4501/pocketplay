@@ -111,7 +111,7 @@ pocketplay/
 │       └── utils/              constants · format · helpers · download
 ├── docs/                       DEVELOPMENT_PLAN.md · CODE_REVIEW.md · todo.md · ui/（设计系统与 .pen 原型）
 ├── .github/
-│   ├── workflows/build.yml     手动触发的 Build 工作流
+│   ├── workflows/build.yml     Build 工作流（push main / PR 自动触发，也可手动触发）
 │   └── actions/build/action.yml  复合 Action：lint → 构建 → gofmt/vet/test → 可选 Docker
 ├── agents.md                   本文（架构 + 开发约定）
 ├── Dockerfile                  三阶段：node:22 构建前端 → golang:1.26 编译后端 → alpine 运行
@@ -210,7 +210,7 @@ flowchart LR
     W -- 是 --> H["业务 Handler"]
     W -- 否 --> M{"access_mode"}
     M -- public --> H
-    M -- login_required --> T{"JWT 有效?<br/>Authorization 或 ?token="}
+    M -- login_required --> T{"JWT 有效且用户仍存在?<br/>Authorization（图标/下载 GET 可用 ?token=）"}
     T -- 是 --> H
     T -- 否 --> E["401 login_required"]
 ```
@@ -220,7 +220,7 @@ flowchart LR
 - **`public`** —— 读取全开放；写操作由路由组上的 `AuthRequired` + `AdminRequired` 兜底。
 - **`login_required`** —— 所有 `/api/` 请求都要有效 JWT；**非 `/api/` 请求始终放行**，否则登录页自身的 JS/CSS 都会 401，形成死锁。
 
-`AuthRequired` 会先检查 `gin.Context` 中是否已有 `user_id`（由 `AccessModeMiddleware` 写入），有则直接放行，避免重复验签。
+两个中间件共用 `middleware/authenticate.go` 的 `authenticate()`：验签后**按 `UserID` 查库**，用户不存在或 `TokenVersion` 与 claims 不一致即 401，并以**数据库中的角色**写入 context（降级即时生效）。`?token=` 只对 `GET /api/download/:id` 与两个图标接口生效，写操作一律只认 `Authorization` 头。`AuthRequired` 会先检查 `gin.Context` 中是否已有 `user_id`（由 `AccessModeMiddleware` 写入），有则直接放行，避免重复验签。
 
 ### 4.5 路由清单
 
@@ -242,7 +242,7 @@ flowchart LR
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | GET | `/api/auth/me` | 当前用户（查库返回最新状态） |
-| PUT | `/api/auth/password` | 修改自己的密码 |
+| PUT | `/api/auth/password` | 修改自己的密码；吊销全部旧 token 并返回新 `token`，前端需替换 |
 
 **管理员专属**
 
@@ -319,7 +319,7 @@ erDiagram
 |------|------|
 | `App` | `package_name` 唯一索引；`default_version_id` 是**软外键**（无约束，指向 `AppVersion.id`），删除应用时先置空再删版本 |
 | `AppVersion` | `(app_id, version_code)` 复合唯一索引；`file_path` 的 JSON tag 是 `-`，**磁盘路径永不外泄** |
-| `User` | `username` 唯一索引；`password` 的 JSON tag 是 `-`；`role` 只有 `admin` / `user` |
+| `User` | `username` 唯一索引；`password` 的 JSON tag 是 `-`；`role` 只有 `admin` / `user`；`token_version` 写进 JWT，改密码时自增以吊销旧 token |
 | `Setting` | 纯 `key/value`，读写统一走 `database.GetSetting` / `SetSetting` |
 
 **`permissions` 字段的存储格式**：新写入统一为 **JSON 数组字符串**（`encodePermissions`，默认 `'[]'`）。前端 `utils/format.ts` 的 `parsePermissions` **同时兼容 JSON 数组与历史逗号分隔格式**，因此旧库数据无需迁移；但新代码一律按 JSON 处理。
@@ -384,7 +384,9 @@ flowchart TD
 | JWT 算法混淆（`alg:none`） | 显式断言签名方法必须是 HMAC | `utils/jwt.go` |
 | 硬编码默认密钥 | 无默认密钥：`env → settings 表 → 随机 32 字节并持久化` | `database/jwt_secret.go` |
 | 弱默认管理员密码 | 无固定默认密码：取 `ADMIN_PASSWORD`，未设置则随机生成 18 位 hex 并**仅打印一次** | `handlers/auth.go` |
-| 在线密码爆破 | 按 IP 令牌桶限流（1 个 / 3 秒，突发 5）+ 失败统一延迟 1 秒（消除时序差异） | `handlers/auth.go` |
+| 在线密码爆破 | 按 IP 令牌桶限流（1 个 / 3 秒，突发 5，闲置 1 小时的条目自动回收）+ 失败统一延迟 1 秒（消除时序差异） | `handlers/auth.go` |
+| 伪造 `X-Forwarded-For` 绕过限流 | `SetTrustedProxies` 只信任 `TRUSTED_PROXIES` 配置的代理，默认一个都不信任 | `main.go` |
+| 删除 / 降级 / 改密码后旧 token 仍可用 | 鉴权查库：用户不存在或 `TokenVersion` 不一致即 401，角色以库中值为准 | `middleware/authenticate.go` |
 | 上传体积耗尽磁盘 | `http.MaxBytesReader` 提前中断；上限优先取 DB 配置，硬上限 10 GiB | `handlers/apps.go` |
 | 大文件整体进内存 | `MaxMultipartMemory` 32 MiB，超出自动落临时文件 | `routes/routes.go` |
 | Zip bomb | 单条目解压上限 64 MiB | `services/apk_parser.go` |
@@ -397,7 +399,7 @@ flowchart TD
 | SQLite 并发写锁 | `foreign_keys(1)` + `journal_mode(WAL)` + `busy_timeout(5000)` | `database/database.go` |
 | 同包名并发上传竞态 | 按包名的 `sync.Map` 互斥锁串行化落盘与事务 | `handlers/apps.go` |
 
-**已知的取舍**：`login_required` 模式下，`<img>` 与下载链接无法设置请求头，因此允许用 `?token=` 携带 JWT。这会让长效凭证进入浏览器历史、Referer 与访问日志——缓冲区由日志剥离 + 前端仅在非公开模式下附加 token 来缩小（`services/apps.ts` 的 `withToken`）。更彻底的方案是签发短期资源票据，属未做的改进。
+**已知的取舍**：`login_required` 模式下，`<img>` 与下载链接无法设置请求头，因此**仅这三个 GET 资源接口**允许用 `?token=` 携带 JWT。这会让长效凭证进入浏览器历史、Referer 与访问日志——缓冲区由日志剥离 + 前端仅在非公开模式下附加 token 来缩小（`services/apps.ts` 的 `withToken`）。更彻底的方案是签发短期资源票据，属未做的改进。
 
 ---
 
@@ -628,7 +630,7 @@ docker compose up -d
 
 本地联调时前后端分开跑：先 `go run .`，再 `yarn dev`，浏览器访问 5173。后端启动时会按 `../pocketplay-web/dist` → `dist` → `./dist` 顺序探测前端产物；都没找到时，非 `/api/` 路径返回 404 JSON，这是**正常的开发态行为**。
 
-**验证改动的最低标准**：`go build ./...` + `go vet ./...` + `go test ./...` + `yarn build` + `yarn lint`，以及手动请求相关接口。后端有单元测试（`path_test.go` / `storage_migrate_test.go` / `apk_parser_test.go` / `axml_builder_test.go`），前端暂无测试。
+**验证改动的最低标准**：`go build ./...` + `go vet ./...` + `go test ./...` + `yarn build` + `yarn lint`，以及手动请求相关接口。后端有单元测试（`path_test.go` / `storage_migrate_test.go` / `schema_fix_test.go` / `apk_parser_test.go` / `axml_builder_test.go`，以及 `middleware/authenticate_test.go`、`handlers/versions_test.go` 两组 httptest），前端暂无测试。需要可上传的测试 APK 时：`GEN_FIXTURE_APK=/tmp/x.apk GEN_FIXTURE_PACKAGE=com.foo.bar go test ./services/ -run TestGenerateFixtureAPK`。
 
 ### 7.2 三条构建路径
 
@@ -655,7 +657,7 @@ flowchart LR
 
 ### 7.4 CI
 
-`.github/workflows/build.yml` 手动触发（`workflow_dispatch`），复用 `.github/actions/build` 复合 Action，串行执行：
+`.github/workflows/build.yml` 在 push 到 `main` 与 PR 时自动触发（只做 lint/构建/测试，不构建镜像、不上传产物），也可手动触发（`workflow_dispatch`，可选构建 Docker 与上传产物），复用 `.github/actions/build` 复合 Action，串行执行：
 
 `yarn install --frozen-lockfile` → `yarn lint`（oxlint）→ `yarn build` → `gofmt -l` 检查 → `go vet ./...` → `go test ./...` → 拷贝 dist → 后端编译 →（可选）构建 Docker 镜像 → 上传两个 artifact。
 
@@ -677,6 +679,7 @@ flowchart LR
 | `MAX_UPLOAD_SIZE` | `1073741824` | 上传上限字节数（1 GiB），DB 中 `upload_max_size` 优先 |
 | `TOKEN_EXPIRE_HOURS` | `72` | JWT 有效期 |
 | `CORS_ALLOW_ORIGIN` | `*` | CORS 允许的源，生产环境建议设为前端实际域名 |
+| `TRUSTED_PROXIES` | 空 | 逗号分隔的反向代理 IP/CIDR，只有它们发来的 `X-Forwarded-For` 才被采信。为空时一律取 TCP 对端地址；部署在反向代理之后时需设置，否则所有请求共享代理 IP 的登录限流 |
 | `DEBUG_APK` | `false` | APK 解析调试日志 |
 | `GIN_MODE` | 未设置时视为 `release` | 设 `debug` 可打印路由表与调试告警 |
 
@@ -740,8 +743,8 @@ flowchart LR
 | 路径与 APK 内字段解耦 | 彻底消灭目录穿越类风险，且数据目录可搬迁 | 磁盘文件名不可读，需额外逻辑还原下载名 |
 | `settings` 表作为运行时权威 | 管理后台热改配置，无需重启容器 | 三处配置来源，需要清晰的心智模型 |
 | AXML 自研解析 + 多级回退 | 混淆 / 加固 APK 形态太杂，通用库覆盖不到 | 约 1270 行高风险代码，改动必须用真实 APK 验证 |
-| 认证用 JWT 而非 session | 无状态、免服务端存储 | 无法主动吊销；角色变更需靠 `/auth/me` 每次核对 |
-| 允许 `?token=` 传凭证 | `<img>` 与下载链接无法设请求头，是最小改动的解法 | 长效凭证进入 URL，属已知妥协 |
+| 认证用 JWT 而非 session | 免服务端会话存储 | 每次鉴权需按主键查一次用户表以支持吊销（SQLite 主键查询开销可忽略） |
+| 允许 `?token=` 传凭证（仅图标/下载 GET） | `<img>` 与下载链接无法设请求头，是最小改动的解法 | 长效凭证进入 URL，属已知妥协 |
 | 不过度分层（无 repo / usecase 层） | 业务逻辑薄，分层收益小于阅读成本 | 复杂逻辑一旦增长，handlers 会变重 |
 | 前端状态三分法 | 按状态性质选工具，各取所长 | 需要团队理解三者边界 |
 | 一套 DOM + 纯 CSS 响应式 | 避免两套结构导致的 bug 与维护分裂 | 极端布局差异场景下 CSS 会复杂 |
@@ -754,7 +757,7 @@ flowchart LR
 代码本身尚未实现、但架构层面值得留意的点：
 
 1. **未使用 `go:embed`** —— 前端产物仍是外部目录，所以「单二进制」还不是真正的单文件。这是最容易摘的果子。
-2. **JWT 无法吊销** —— 用户被删除 / 降级后，旧 token 在过期前仍然有效（业务接口靠 `/auth/me` 与角色校验兜底）。
+2. **只能整体吊销** —— 删除用户、改密码可让该用户的全部 token 失效，但没有"踢掉某一台设备"的单会话吊销。
 3. **资源鉴权用长期 token** —— 更彻底的做法是签发短期资源票据（见 §4.10 的取舍）。
 4. **`services/axml.go` + `apk_parser.go` 是改动风险最高的文件** —— 手写二进制解析 + 大量启发式回退。
 5. **前端无测试** —— 后端有少量 Go 单元测试，前端目前没有。

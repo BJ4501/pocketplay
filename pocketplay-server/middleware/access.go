@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"net/http"
 	"strings"
 
 	"pocketplay-server/config"
@@ -34,8 +35,9 @@ func CORSMiddleware(allowOrigin string) gin.HandlerFunc {
 //
 // 逻辑说明：
 //   - 非 /api/ 请求（前端静态资源、SPA 页面）始终放行，否则登录模式下用户连登录页都打不开
-//   - 公开模式 (public)：GET 请求无需认证直接放行，写操作需要认证
-//   - 登录模式 (login_required)：所有请求必须携带有效 JWT，白名单路径除外
+//   - 公开模式 (public)：本中间件一律放行，写操作由路由组上的 AuthRequired 鉴权
+//   - 登录模式 (login_required)：所有请求必须携带有效 JWT，白名单路径除外；
+//     ?token= 只对图标与下载 GET 生效
 //   - 白名单路径始终放行：/api/auth/login, /api/settings/public, OPTIONS 请求
 func AccessModeMiddleware(cfg *config.Config) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -65,33 +67,15 @@ func AccessModeMiddleware(cfg *config.Config) gin.HandlerFunc {
 		}
 
 		// login_required 模式：所有请求必须携带有效 JWT。
-		// 优先从 Authorization 头获取；对于 <img>、下载链接等无法设置请求头的 GET 资源，
-		// 允许通过 ?token= 查询参数携带令牌。
-		token := utils.ExtractBearerToken(c)
-		if token == "" {
-			token = c.Query("token")
-		}
-		if token == "" {
-			c.AbortWithStatusJSON(401, gin.H{
-				"code":    401,
+		// 只有图标与下载这类无法设置请求头的 GET 资源允许用 ?token= 携带令牌。
+		// 认证成功后用户信息写入 context，后续 AuthRequired 直接复用。
+		if err := authenticate(c, cfg.JWTSecret, allowsQueryToken(c)); err != nil {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
+				"code":    http.StatusUnauthorized,
 				"message": "login_required",
 			})
 			return
 		}
-
-		claims, err := utils.ParseToken(token, cfg.JWTSecret)
-		if err != nil {
-			c.AbortWithStatusJSON(401, gin.H{
-				"code":    401,
-				"message": "login_required",
-			})
-			return
-		}
-
-		// JWT 验证成功，将用户信息写入 context（后续中间件可复用）
-		c.Set("user_id", claims.UserID)
-		c.Set("username", claims.Username)
-		c.Set("role", claims.Role)
 		c.Next()
 	}
 }

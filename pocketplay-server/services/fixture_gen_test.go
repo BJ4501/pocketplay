@@ -12,6 +12,9 @@ func TestGenerateFixtureAPK(t *testing.T) {
 		t.Skip("set GEN_FIXTURE_APK=/path/to/out.apk to generate")
 	}
 	root := standardManifest()
+	if pkg := os.Getenv("GEN_FIXTURE_PACKAGE"); pkg != "" {
+		root.attrs[0] = strAttr("package", 0, pkg)
+	}
 	if v := os.Getenv("GEN_FIXTURE_VERSION_NAME"); v != "" {
 		root.attrs[2] = strAttr("versionName", attrIDVersionName, v)
 	}

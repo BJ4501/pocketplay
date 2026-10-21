@@ -107,7 +107,10 @@ func (h *AppsHandler) ListApps(c *gin.Context) {
 	}
 
 	var total int64
-	query.Count(&total)
+	if err := query.Count(&total).Error; err != nil {
+		utils.InternalError(c, "获取应用列表失败")
+		return
+	}
 
 	offset := (page - 1) * pageSize
 	if err := query.Offset(offset).Limit(pageSize).Order("created_at desc").Find(&apps).Error; err != nil {
@@ -227,9 +230,8 @@ func (h *AppsHandler) UploadApk(c *gin.Context) {
 		return
 	}
 
-	// Validate file extension
-	ext := filepath.Ext(file.Filename)
-	if ext != ".apk" {
+	// 扩展名大小写不敏感（部分设备导出的文件是 .APK）
+	if !strings.EqualFold(filepath.Ext(file.Filename), ".apk") {
 		utils.BadRequest(c, "只支持.apk文件")
 		return
 	}
@@ -369,7 +371,7 @@ func (h *AppsHandler) UploadApk(c *gin.Context) {
 		// 目标已存在说明有残留文件（DB 里并无该版本），直接覆盖会丢失原文件，
 		// 这里保守地报错，由管理员确认后再处理。
 		if _, serr := os.Stat(absPath); serr == nil {
-			return fmt.Errorf("目标文件已存在: %s", apkRelPath)
+			return fmt.Errorf("%w: %s", errStaleFileExists, apkRelPath)
 		} else if !os.IsNotExist(serr) {
 			return fmt.Errorf("检查目标文件失败: %w", serr)
 		}
@@ -406,7 +408,9 @@ func (h *AppsHandler) UploadApk(c *gin.Context) {
 
 		// 首个版本自动设为默认版本
 		var versionCount int64
-		tx.Model(&models.AppVersion{}).Where("app_id = ?", app.ID).Count(&versionCount)
+		if err := tx.Model(&models.AppVersion{}).Where("app_id = ?", app.ID).Count(&versionCount).Error; err != nil {
+			return fmt.Errorf("统计版本数量失败: %w", err)
+		}
 		if versionCount == 1 {
 			if err := tx.Model(&app).Update("DefaultVerID", version.ID).Error; err != nil {
 				return fmt.Errorf("设置默认版本失败: %w", err)
@@ -426,12 +430,7 @@ func (h *AppsHandler) UploadApk(c *gin.Context) {
 	if txErr != nil {
 		os.Remove(tempPath)
 		cleanupFiles()
-		if dup, ok := txErr.(errVersionExists); ok {
-			utils.BadRequest(c, fmt.Sprintf("该版本已存在（versionCode=%d）", dup.code))
-			return
-		}
-		log.Printf("UploadApk: transaction failed: %v", txErr)
-		utils.InternalError(c, "保存失败: "+txErr.Error())
+		writeUploadError(c, txErr)
 		return
 	}
 
@@ -444,8 +443,28 @@ func (h *AppsHandler) UploadApk(c *gin.Context) {
 // errVersionExists 用于在事务内传递"版本已存在"的业务错误，便于上层根据类型分支处理
 type errVersionExists struct{ code int64 }
 
+// Error 实现 error 接口
 func (e errVersionExists) Error() string {
 	return fmt.Sprintf("version already exists: %d", e.code)
+}
+
+// errStaleFileExists 表示目标落盘位置已有文件、但数据库中并无对应版本（历史残留）
+var errStaleFileExists = errors.New("stale file already exists at target path")
+
+// writeUploadError 把上传事务的错误转换为响应。
+// 可操作的业务错误返回明确提示；其余错误只返回通用文案，详情（SQL、磁盘路径）只写日志。
+func writeUploadError(c *gin.Context, txErr error) {
+	var dup errVersionExists
+	switch {
+	case errors.As(txErr, &dup):
+		utils.BadRequest(c, fmt.Sprintf("该版本已存在（versionCode=%d）", dup.code))
+	case errors.Is(txErr, errStaleFileExists):
+		log.Printf("UploadApk: %v", txErr)
+		utils.Error(c, http.StatusConflict, "存储目录中已有同名残留文件，请清理服务器上的残留文件后重试")
+	default:
+		log.Printf("UploadApk: transaction failed: %v", txErr)
+		utils.InternalError(c, "保存失败，请查看服务端日志")
+	}
 }
 
 // currentMaxUploadSize 返回当前生效的上传上限。
@@ -569,7 +588,10 @@ func (h *AppsHandler) DeleteApp(c *gin.Context) {
 	// 若反过来先删文件，一旦 DB 删除失败，文件已丢而记录仍在，数据更不一致。
 	// 文件删除失败只是磁盘空间泄漏，仅记录日志即可。
 	var versions []models.AppVersion
-	database.DB.Where("app_id = ?", app.ID).Find(&versions)
+	if err := database.DB.Where("app_id = ?", app.ID).Find(&versions).Error; err != nil {
+		utils.InternalError(c, "读取版本列表失败")
+		return
+	}
 
 	txErr := database.DB.Transaction(func(tx *gorm.DB) error {
 		// 先把默认版本指针置空，避免外键/约束在删版本时报错
@@ -601,78 +623,146 @@ func (h *AppsHandler) DeleteApp(c *gin.Context) {
 	utils.Success(c, nil)
 }
 
-// SetDefaultVersion sets the default version for an app
-func (h *AppsHandler) SetDefaultVersion(c *gin.Context) {
-	appID, err := strconv.Atoi(c.Param("id"))
+// 版本管理的业务错误，由 writeVersionError 统一转换为响应
+var (
+	errVersionNotFound      = errors.New("version not found")
+	errDeleteDefaultVersion = errors.New("cannot delete default version")
+	errDeleteLastVersion    = errors.New("cannot delete last version")
+)
+
+// parseAppVersionIDs 解析路由中的 :id 与 :versionId；非法时已写入 400 响应并返回 ok=false。
+func parseAppVersionIDs(c *gin.Context) (appID, versionID uint, ok bool) {
+	rawAppID, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil {
 		utils.BadRequest(c, "无效的应用ID")
-		return
+		return 0, 0, false
 	}
-	versionID, err := strconv.Atoi(c.Param("versionId"))
+	rawVersionID, err := strconv.ParseUint(c.Param("versionId"), 10, 64)
 	if err != nil {
 		utils.BadRequest(c, "无效的版本ID")
-		return
+		return 0, 0, false
 	}
+	return uint(rawAppID), uint(rawVersionID), true
+}
 
-	var version models.AppVersion
-	if err := database.DB.Where("id = ? AND app_id = ?", versionID, appID).First(&version).Error; err != nil {
+// findAppVersion 在事务内查找属于 appID 的版本，不存在时返回 errVersionNotFound。
+func findAppVersion(tx *gorm.DB, appID, versionID uint, out *models.AppVersion) error {
+	err := tx.Where("id = ? AND app_id = ?", versionID, appID).First(out).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return errVersionNotFound
+	}
+	return err
+}
+
+// writeVersionError 把版本管理的错误转换为响应，未知错误只记日志。
+func writeVersionError(c *gin.Context, err error, fallback string) {
+	switch {
+	case errors.Is(err, errVersionNotFound):
 		utils.NotFound(c, "版本不存在")
+	case errors.Is(err, errDeleteDefaultVersion):
+		utils.BadRequest(c, "不能删除默认版本，请先设置其他版本为默认")
+	case errors.Is(err, errDeleteLastVersion):
+		utils.BadRequest(c, "不能删除最后一个版本")
+	default:
+		log.Printf("Error: %s: %v", fallback, err)
+		utils.InternalError(c, fallback)
+	}
+}
+
+// SetDefaultVersion 设置应用的默认版本，并把应用图标同步为该版本的图标。
+// 应用图标始终跟随默认版本，删除非默认版本就不会让应用图标悬空。
+func (h *AppsHandler) SetDefaultVersion(c *gin.Context) {
+	appID, versionID, ok := parseAppVersionIDs(c)
+	if !ok {
 		return
 	}
 
-	if err := database.DB.Model(&models.App{}).Where("id = ?", appID).Update("DefaultVerID", versionID).Error; err != nil {
-		utils.InternalError(c, "设置默认版本失败")
+	err := database.DB.Transaction(func(tx *gorm.DB) error {
+		var version models.AppVersion
+		if err := findAppVersion(tx, appID, versionID, &version); err != nil {
+			return err
+		}
+		updates := map[string]any{"default_ver_id": version.ID}
+		if version.IconPath != "" {
+			updates["icon_path"] = version.IconPath
+		}
+		return tx.Model(&models.App{}).Where("id = ?", appID).Updates(updates).Error
+	})
+	if err != nil {
+		writeVersionError(c, err, "设置默认版本失败")
 		return
 	}
 	utils.Success(c, nil)
 }
 
-// DeleteVersion deletes a specific version (cannot delete default or last version)
+// DeleteVersion 删除指定版本（不能删除默认版本或最后一个版本）。
+// 校验与删除在同一事务内完成，避免并发删除两个版本时把最后一个也删掉；
+// 提交成功后才删文件（文件删失败仅泄漏磁盘空间）。
 func (h *AppsHandler) DeleteVersion(c *gin.Context) {
-	appID, err := strconv.Atoi(c.Param("id"))
+	appID, versionID, ok := parseAppVersionIDs(c)
+	if !ok {
+		return
+	}
+
+	var deleted models.AppVersion
+	err := database.DB.Transaction(func(tx *gorm.DB) error {
+		return deleteVersionTx(tx, appID, versionID, &deleted)
+	})
 	if err != nil {
-		utils.BadRequest(c, "无效的应用ID")
-		return
-	}
-	versionID, err := strconv.Atoi(c.Param("versionId"))
-	if err != nil {
-		utils.BadRequest(c, "无效的版本ID")
+		writeVersionError(c, err, "删除版本失败")
 		return
 	}
 
-	var version models.AppVersion
-	if err := database.DB.Where("id = ? AND app_id = ?", versionID, appID).First(&version).Error; err != nil {
-		utils.NotFound(c, "版本不存在")
-		return
-	}
-
-	// Check if it's the default version
-	var app models.App
-	database.DB.First(&app, appID)
-	if app.DefaultVerID != nil && *app.DefaultVerID == uint(versionID) {
-		utils.BadRequest(c, "不能删除默认版本，请先设置其他版本为默认")
-		return
-	}
-
-	// Check if it's the last version
-	var count int64
-	database.DB.Model(&models.AppVersion{}).Where("app_id = ?", appID).Count(&count)
-	if count <= 1 {
-		utils.BadRequest(c, "不能删除最后一个版本")
-		return
-	}
-
-	// 先删数据库记录，成功后再删文件（文件删失败仅泄漏磁盘空间）
-	if err := database.DB.Delete(&version).Error; err != nil {
-		log.Printf("Error: failed to delete version from DB (ID=%d): %v", version.ID, err)
-		utils.InternalError(c, "删除版本失败")
-		return
-	}
-
-	h.removeStoredFile(utils.ApkSubDir, version.FilePath)
-	h.removeStoredFile(utils.IconSubDir, version.IconPath)
-
+	h.removeStoredFile(utils.ApkSubDir, deleted.FilePath)
+	h.removeStoredFile(utils.IconSubDir, deleted.IconPath)
 	utils.Success(c, nil)
+}
+
+// deleteVersionTx 在事务内校验并删除版本，被删版本写入 deleted 供调用方清理文件。
+func deleteVersionTx(tx *gorm.DB, appID, versionID uint, deleted *models.AppVersion) error {
+	if err := findAppVersion(tx, appID, versionID, deleted); err != nil {
+		return err
+	}
+
+	var app models.App
+	if err := tx.First(&app, appID).Error; err != nil {
+		return err
+	}
+	if app.DefaultVerID != nil && *app.DefaultVerID == versionID {
+		return errDeleteDefaultVersion
+	}
+
+	var count int64
+	if err := tx.Model(&models.AppVersion{}).Where("app_id = ?", appID).Count(&count).Error; err != nil {
+		return err
+	}
+	if count <= 1 {
+		return errDeleteLastVersion
+	}
+
+	if err := tx.Delete(deleted).Error; err != nil {
+		return err
+	}
+	return repointAppIcon(tx, &app, deleted.IconPath)
+}
+
+// repointAppIcon 若应用图标正指向被删版本的图标文件，则改指向剩余版本中
+// versionCode 最大且有图标的版本；剩余版本都没有图标时清空。
+func repointAppIcon(tx *gorm.DB, app *models.App, deletedIconPath string) error {
+	if deletedIconPath == "" || app.IconPath != deletedIconPath {
+		return nil
+	}
+
+	newIcon := ""
+	var fallback models.AppVersion
+	err := tx.Where("app_id = ? AND icon_path <> ''", app.ID).Order("version_code desc").First(&fallback).Error
+	switch {
+	case err == nil:
+		newIcon = fallback.IconPath
+	case !errors.Is(err, gorm.ErrRecordNotFound):
+		return err
+	}
+	return tx.Model(app).Update("icon_path", newIcon).Error
 }
 
 // removeStoredFile 按数据库中的相对路径删除文件（best-effort）。
@@ -699,10 +789,18 @@ func (h *AppsHandler) removeEmptyAppDirs(appID uint) {
 	}
 }
 
-// GetCategories returns list of unique categories
+// GetCategories 返回全部非空分类（去重、按名称排序）。
+// 空分类会在首页渲染成无文字的按钮，因此直接过滤掉。
 func (h *AppsHandler) GetCategories(c *gin.Context) {
-	var categories []string
-	database.DB.Model(&models.App{}).Distinct("category").Pluck("category", &categories)
+	categories := []string{}
+	if err := database.DB.Model(&models.App{}).
+		Where("category <> ''").
+		Distinct("category").
+		Order("category").
+		Pluck("category", &categories).Error; err != nil {
+		utils.InternalError(c, "获取分类失败")
+		return
+	}
 	utils.Success(c, categories)
 }
 

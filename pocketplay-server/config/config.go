@@ -4,6 +4,7 @@ import (
 	"log"
 	"os"
 	"strconv"
+	"strings"
 )
 
 type Config struct {
@@ -17,8 +18,12 @@ type Config struct {
 	DebugAPK         bool
 	MaxUploadSize    int64  // 单位字节
 	CORSAllowOrigin  string // CORS 允许的源，默认 *；生产可设为前端实际域名
+	// TrustedProxies 是允许设置 X-Forwarded-For 的反向代理 IP/CIDR。
+	// 为空时不信任任何代理，ClientIP 只取 TCP 对端地址，防止伪造 XFF 绕过登录限流。
+	TrustedProxies []string
 }
 
+// Load 从环境变量读取配置；数值/布尔类变量格式非法时直接终止进程。
 func Load() *Config {
 	return &Config{
 		Port:   getEnv("PORT", "8080"),
@@ -33,9 +38,22 @@ func Load() *Config {
 		DebugAPK:         getEnvBool("DEBUG_APK", false),
 		MaxUploadSize:    getEnvInt64("MAX_UPLOAD_SIZE", 1073741824), // 1 GiB
 		CORSAllowOrigin:  getEnv("CORS_ALLOW_ORIGIN", "*"),
+		TrustedProxies:   getEnvList("TRUSTED_PROXIES"),
 	}
 }
 
+// getEnvList 把逗号分隔的环境变量解析为去空白的字符串列表；未设置或全空时返回 nil。
+func getEnvList(key string) []string {
+	var items []string
+	for _, item := range strings.Split(os.Getenv(key), ",") {
+		if trimmed := strings.TrimSpace(item); trimmed != "" {
+			items = append(items, trimmed)
+		}
+	}
+	return items
+}
+
+// getEnv 读取字符串环境变量，未设置或为空时返回 fallback。
 func getEnv(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {
 		return v

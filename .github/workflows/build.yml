@@ -1,6 +1,10 @@
 name: Build
 
 on:
+  # push / PR 自动跑 lint、gofmt、vet、test 作为门禁；手动触发可额外构建 Docker、上传产物
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
     inputs:
       run_lint:
@@ -39,12 +43,13 @@ jobs:
 
       - name: Build
         uses: ./.github/actions/build
+        # push / PR 事件没有 inputs，各项取默认值：始终 lint、不构建镜像
         with:
-          run-lint: ${{ inputs.run_lint }}
-          build-docker: ${{ inputs.build_docker }}
-          docker-tag: ${{ inputs.docker_tag }}
-          node-version: ${{ inputs.node_version }}
-          go-version: ${{ inputs.go_version }}
+          run-lint: ${{ github.event_name != 'workflow_dispatch' || inputs.run_lint }}
+          build-docker: ${{ inputs.build_docker == true }}
+          docker-tag: ${{ inputs.docker_tag || 'pocketplay' }}
+          node-version: ${{ inputs.node_version || '22' }}
+          go-version: ${{ inputs.go_version || '1.26' }}
 
       - name: Upload backend binary
         if: inputs.upload_artifacts

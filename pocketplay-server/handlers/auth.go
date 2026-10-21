@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"pocketplay-server/config"
 	"pocketplay-server/database"
@@ -28,28 +29,63 @@ import (
 // 对所有失败路径（用户不存在 / 密码错误）统一延迟，避免时序探测出用户名是否存在。
 const loginFailureDelay = 1 * time.Second
 
+// 限流器条目的回收策略：每隔 limiterSweepInterval 清理一次闲置超过 limiterIdleTTL 的 IP，
+// 避免长期运行时 map 随来源 IP 数无限增长。
+const (
+	limiterSweepInterval = 10 * time.Minute
+	limiterIdleTTL       = time.Hour
+)
+
+// limiterEntry 是单个来源 IP 的令牌桶及其最近访问时间
+type limiterEntry struct {
+	limiter  *rate.Limiter
+	lastSeen time.Time
+}
+
 // ipRateLimiter 为每个来源 IP 维护一个令牌桶，用于给登录接口限流，
 // 弥补 time.Sleep 对并发爆破几乎无效的问题。
+// 来源 IP 取自 c.ClientIP()，其可信度依赖 main.go 中的 SetTrustedProxies 配置。
 type ipRateLimiter struct {
-	mu       sync.Mutex
-	limiters map[string]*rate.Limiter
-	r        rate.Limit
-	b        int
+	mu        sync.Mutex
+	entries   map[string]*limiterEntry
+	r         rate.Limit
+	b         int
+	lastSweep time.Time
 }
 
+// newIPRateLimiter 创建限流器：r 为令牌补充速率，b 为突发上限。
 func newIPRateLimiter(r rate.Limit, b int) *ipRateLimiter {
-	return &ipRateLimiter{limiters: make(map[string]*rate.Limiter), r: r, b: b}
+	return &ipRateLimiter{entries: make(map[string]*limiterEntry), r: r, b: b, lastSweep: time.Now()}
 }
 
+// allow 判断来自 ip 的本次请求是否放行，并顺带回收闲置条目。
 func (l *ipRateLimiter) allow(ip string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	lim, ok := l.limiters[ip]
+
+	now := time.Now()
+	l.sweepLocked(now)
+
+	entry, ok := l.entries[ip]
 	if !ok {
-		lim = rate.NewLimiter(l.r, l.b)
-		l.limiters[ip] = lim
+		entry = &limiterEntry{limiter: rate.NewLimiter(l.r, l.b)}
+		l.entries[ip] = entry
 	}
-	return lim.Allow()
+	entry.lastSeen = now
+	return entry.limiter.Allow()
+}
+
+// sweepLocked 删除闲置超过 limiterIdleTTL 的条目；调用方必须已持有 l.mu。
+func (l *ipRateLimiter) sweepLocked(now time.Time) {
+	if now.Sub(l.lastSweep) < limiterSweepInterval {
+		return
+	}
+	for ip, entry := range l.entries {
+		if now.Sub(entry.lastSeen) > limiterIdleTTL {
+			delete(l.entries, ip)
+		}
+	}
+	l.lastSweep = now
 }
 
 // loginLimiter：每个 IP 平均每 3 秒补充 1 个令牌、突发上限 5 次，
@@ -99,7 +135,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		return
 	}
 
-	token, err := utils.GenerateToken(user.ID, user.Username, user.Role, h.cfg.JWTSecret, h.cfg.TokenExpireHours)
+	token, err := h.issueToken(&user)
 	if err != nil {
 		utils.InternalError(c, "生成Token失败")
 		return
@@ -113,6 +149,18 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	})
 }
 
+// issueToken 按用户当前状态（含 TokenVersion）签发 JWT。
+func (h *AuthHandler) issueToken(user *models.User) (string, error) {
+	subject := utils.TokenSubject{
+		UserID:       user.ID,
+		Username:     user.Username,
+		Role:         user.Role,
+		TokenVersion: user.TokenVersion,
+	}
+	return utils.GenerateToken(subject, h.cfg.JWTSecret, h.cfg.TokenExpireHours)
+}
+
+// GetCurrentUser 返回当前登录用户的最新信息。
 func (h *AuthHandler) GetCurrentUser(c *gin.Context) {
 	userID, _ := c.Get("user_id")
 
@@ -162,13 +210,21 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 		return
 	}
 
+	// 自增 TokenVersion：此前签发的所有 token（含可能已泄露的）立即失效
 	user.Password = string(hashed)
+	user.TokenVersion++
 	if err := database.DB.Save(&user).Error; err != nil {
 		utils.InternalError(c, "保存新密码失败")
 		return
 	}
 
-	utils.Success(c, nil)
+	// 当前会话的旧 token 也已失效，返回新 token 供前端替换，避免改完密码被踢下线
+	token, err := h.issueToken(&user)
+	if err != nil {
+		utils.InternalError(c, "生成Token失败")
+		return
+	}
+	utils.Success(c, gin.H{"token": token})
 }
 
 // =============================================================================
@@ -351,6 +407,35 @@ type UpdateSettingsRequest struct {
 // uploadMaxSizeUpperBound 允许设置的上传上限的硬性最大值（10 GiB），防止误填导致磁盘耗尽
 const uploadMaxSizeUpperBound int64 = 10 * 1024 * 1024 * 1024
 
+// maxSiteNameLen 站点名称最大字符数（settings.value 列上限为 500 字节，留足余量）
+const maxSiteNameLen = 64
+
+// normalizeSettingsRequest 校验并就地归一化设置请求（站点名称去除首尾空白）。
+// 返回空串表示全部合法，否则返回面向用户的错误提示。
+func normalizeSettingsRequest(req *UpdateSettingsRequest) string {
+	if req.SiteName != nil {
+		name := strings.TrimSpace(*req.SiteName)
+		if name == "" {
+			return "站点名称不能为空"
+		}
+		if utf8.RuneCountInString(name) > maxSiteNameLen {
+			return fmt.Sprintf("站点名称过长（最多 %d 个字符）", maxSiteNameLen)
+		}
+		req.SiteName = &name
+	}
+
+	if req.AccessMode != nil &&
+		*req.AccessMode != utils.AccessModePublic && *req.AccessMode != utils.AccessModeLoginRequired {
+		return "访问模式只能是 public 或 login_required"
+	}
+
+	if req.UploadMaxSize != nil &&
+		(*req.UploadMaxSize <= 0 || *req.UploadMaxSize > uploadMaxSizeUpperBound) {
+		return "上传上限必须在 1 字节 ~ 10 GiB 之间"
+	}
+	return ""
+}
+
 func UpdateSettings(c *gin.Context) {
 	var req UpdateSettingsRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -359,17 +444,9 @@ func UpdateSettings(c *gin.Context) {
 	}
 
 	// 先校验所有字段，全部合法后再写入，避免"部分成功"（如 site_name 已写、access_mode 校验失败）
-	if req.AccessMode != nil {
-		if *req.AccessMode != utils.AccessModePublic && *req.AccessMode != utils.AccessModeLoginRequired {
-			utils.BadRequest(c, "访问模式只能是 public 或 login_required")
-			return
-		}
-	}
-	if req.UploadMaxSize != nil {
-		if *req.UploadMaxSize <= 0 || *req.UploadMaxSize > uploadMaxSizeUpperBound {
-			utils.BadRequest(c, "上传上限必须在 1 字节 ~ 10 GiB 之间")
-			return
-		}
+	if msg := normalizeSettingsRequest(&req); msg != "" {
+		utils.BadRequest(c, msg)
+		return
 	}
 
 	if req.SiteName != nil {
@@ -593,6 +670,3 @@ func SeedAdmin(cfg *config.Config) {
 		log.Println("Default admin user created: admin （密码取自 ADMIN_PASSWORD） — 请及时修改")
 	}
 }
-
-// 确保标准 HTTP 响应类型可用
-var _ = http.StatusOK

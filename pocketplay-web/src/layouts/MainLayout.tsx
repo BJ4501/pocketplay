@@ -2,7 +2,6 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useOffline } from '@/hooks/useOffline'
 import { AppHeader } from '@/components/AppHeader'
 import { InstallPrompt } from '@/components/InstallPrompt'
-import { MobileSidebar } from '@/components/MobileSidebar'
 import { ArrowLeft } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAtomValue } from 'jotai'
@@ -16,16 +15,11 @@ interface MainLayoutProps {
 }
 
 export function MainLayout({ children, mobileHeader }: MainLayoutProps) {
-  const { user, isAdmin, logout } = useAuth()
+  const { user } = useAuth()
   const isOnline = useOffline()
   const navigate = useNavigate()
   const accessMode = useAtomValue(accessModeAtom)
   const SITE_NAME = useAtomValue(siteNameAtom)
-
-  const handleLogout = () => {
-    logout()
-    window.location.href = '/'
-  }
 
   // 强制登录模式下，未登录用户（如登录页）隐藏顶部状态栏
   const hideHeader = accessMode === 'login_required' && !user
@@ -71,14 +65,6 @@ export function MainLayout({ children, mobileHeader }: MainLayoutProps) {
 
       {/* PWA install prompt */}
       <InstallPrompt />
-
-      {/* Mobile sidebar */}
-      <MobileSidebar
-        isLoggedIn={!!user}
-        isAdmin={isAdmin}
-        username={user?.username}
-        onLogout={handleLogout}
-      />
     </div>
   )
 }

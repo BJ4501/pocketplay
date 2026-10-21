@@ -2,17 +2,21 @@ import { useEffect } from 'react'
 import { useAtom } from 'jotai'
 import { mobileMenuOpenAtom } from '@/atoms/ui'
 import { Link } from 'react-router-dom'
+import { useAuth } from '@/contexts/AuthContext'
+import { useLogout } from '@/hooks/useLogout'
 import { X, Settings, LogOut, Home, KeyRound } from 'lucide-react'
 
-interface MobileSidebarProps {
-  isLoggedIn: boolean
-  isAdmin: boolean
-  username?: string
-  onLogout: () => void
-}
-
-export function MobileSidebar({ isLoggedIn, isAdmin, username, onLogout }: MobileSidebarProps) {
+/**
+ * MobileSidebar 是移动端的账号侧栏，由 AppHeader 的头像按钮打开。
+ * 作为全局覆盖层在路由根部挂载一次，前台与管理后台共用，
+ * 避免某个布局漏挂导致按钮无反应、atom 残留到其他页面突然弹出。
+ */
+export function MobileSidebar() {
   const [open, setOpen] = useAtom(mobileMenuOpenAtom)
+  const { user, isAdmin } = useAuth()
+  const handleLogout = useLogout()
+  const isLoggedIn = !!user
+  const username = user?.username
 
   // 打开时锁定 body 滚动并支持 Esc 关闭
   useEffect(() => {
@@ -103,7 +107,7 @@ export function MobileSidebar({ isLoggedIn, isAdmin, username, onLogout }: Mobil
             <button
               onClick={() => {
                 setOpen(false)
-                onLogout()
+                handleLogout()
               }}
               className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm text-danger bg-danger/5 rounded-lg hover:bg-danger/10 transition-colors"
             >

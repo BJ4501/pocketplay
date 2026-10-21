@@ -1,5 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
+import { useLogout } from '@/hooks/useLogout'
 import { useAtom, useAtomValue } from 'jotai'
 import { searchQueryAtom } from '@/atoms/apps'
 import { siteNameAtom } from '@/atoms/settings'
@@ -13,7 +14,8 @@ interface AppHeaderProps {
 }
 
 export function AppHeader({ className }: AppHeaderProps = {}) {
-  const { user, isAdmin, logout } = useAuth()
+  const { user, isAdmin } = useAuth()
+  const logout = useLogout()
   const SITE_NAME = useAtomValue(siteNameAtom)
   const [searchInput, setSearchInput] = useAtom(searchQueryAtom)
   const [, setMobileMenuOpen] = useAtom(mobileMenuOpenAtom)
@@ -33,9 +35,8 @@ export function AppHeader({ className }: AppHeaderProps = {}) {
   }, [])
 
   const handleLogout = () => {
-    logout()
     setShowDropdown(false)
-    window.location.href = '/'
+    logout()
   }
 
   const handleSearch = (e: React.FormEvent) => {

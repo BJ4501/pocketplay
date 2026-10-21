@@ -1,44 +1,40 @@
 package middleware
 
 import (
+	"net/http"
+
 	"pocketplay-server/config"
 	"pocketplay-server/utils"
 
 	"github.com/gin-gonic/gin"
 )
 
+// AuthRequired 要求请求已登录。
+// 若 AccessModeMiddleware 已完成认证（context 中有 user_id）则直接放行；
+// 否则只从 Authorization 头读取 token（不接受 ?token=），并按数据库最新状态校验。
 func AuthRequired(cfg *config.Config) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		// 如果 context 中已有 user 信息（由 AccessModeMiddleware 设置），直接放行
 		if _, exists := c.Get("user_id"); exists {
 			c.Next()
 			return
 		}
 
-		token := utils.ExtractBearerToken(c)
-		if token == "" {
-			utils.Unauthorized(c, "请先登录")
+		if err := authenticate(c, cfg.JWTSecret, false); err != nil {
+			utils.Unauthorized(c, authErrorMessage(err))
 			c.Abort()
 			return
 		}
-		claims, err := utils.ParseToken(token, cfg.JWTSecret)
-		if err != nil {
-			utils.Unauthorized(c, "登录已过期，请重新登录")
-			c.Abort()
-			return
-		}
-		c.Set("user_id", claims.UserID)
-		c.Set("username", claims.Username)
-		c.Set("role", claims.Role)
 		c.Next()
 	}
 }
 
+// AdminRequired 要求当前用户是管理员。必须挂在 AuthRequired 之后；
+// context 中的 role 来自数据库，因此降级后立即失去管理员权限。
 func AdminRequired() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		role, _ := c.Get("role")
 		if role != utils.RoleAdmin {
-			utils.Error(c, 403, "需要管理员权限")
+			utils.Error(c, http.StatusForbidden, "需要管理员权限")
 			c.Abort()
 			return
 		}

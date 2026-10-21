@@ -18,10 +18,12 @@ type App struct {
 }
 
 type AppVersion struct {
-	ID          uint      `json:"id" gorm:"primaryKey"`
-	AppID       uint      `json:"app_id" gorm:"index;not null"`
+	ID uint `json:"id" gorm:"primaryKey"`
+	// AppID 与 VersionCode 共同构成复合唯一索引：同一应用内 versionCode 唯一，不同应用之间可以重复。
+	// GORM 要求复合索引的每一列都带同名 uniqueIndex 标签，漏掉任何一列都会退化成单列索引。
+	AppID       uint      `json:"app_id" gorm:"uniqueIndex:idx_app_id_version_code,priority:1;not null"`
 	VersionName string    `json:"version_name" gorm:"size:64;not null"`
-	VersionCode int64     `json:"version_code" gorm:"uniqueIndex:idx_app_id_version_code;not null"`
+	VersionCode int64     `json:"version_code" gorm:"uniqueIndex:idx_app_id_version_code,priority:2;not null"`
 	FileSize    int64     `json:"file_size"`
 	FilePath    string    `json:"-" gorm:"size:500;not null"`
 	FileHash    string    `json:"file_hash" gorm:"size:64;not null;default:''"` // SHA-256

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { MainLayout } from '@/layouts/MainLayout'
 import { authService } from '@/services/auth'
+import { useAuth } from '@/contexts/AuthContext'
+import { getErrorMessage } from '@/utils/helpers'
 import { Lock, AlertCircle, CheckCircle } from 'lucide-react'
 
 export default function ChangePasswordPage() {
@@ -10,6 +12,7 @@ export default function ChangePasswordPage() {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const { replaceToken } = useAuth()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -31,13 +34,15 @@ export default function ChangePasswordPage() {
 
     setSubmitting(true)
     try {
-      await authService.changePassword(oldPassword, newPassword)
+      // 服务端已吊销所有旧 token（含当前会话），换上新 token 才能继续保持登录
+      const { token } = await authService.changePassword(oldPassword, newPassword)
+      replaceToken(token)
       setSuccess(true)
       setOldPassword('')
       setNewPassword('')
       setConfirmPassword('')
     } catch (err) {
-      setError(err instanceof Error ? err.message : '修改失败')
+      setError(getErrorMessage(err, '修改失败'))
     } finally {
       setSubmitting(false)
     }

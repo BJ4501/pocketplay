@@ -2,6 +2,7 @@ import { useState, useCallback, useMemo, useRef } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AdminLayout } from '@/layouts/AdminLayout'
+import { AppIcon } from '@/components/AppIcon'
 import { appsService, type UploadResult } from '@/services/apps'
 import { settingsService } from '@/services/settings'
 import { queryKeys } from '@/services/queryKeys'
@@ -42,7 +43,7 @@ export default function UploadPage() {
   }, [categoriesQuery.data])
 
   const handleFile = useCallback((f: File) => {
-    if (!f.name.endsWith('.apk')) {
+    if (!f.name.toLowerCase().endsWith('.apk')) {
       toast('只支持 .apk 文件', 'error')
       return
     }
@@ -76,7 +77,13 @@ export default function UploadPage() {
       setResult(data)
       setFile(null)
       setChangeLog('')
-      toast('上传成功', 'success')
+      // 从版本管理页进来时，提醒包名不符：说明传成了另一个应用（已作为新应用入库）
+      const expected = uploadContext?.expectedPackage
+      if (expected && data.app.package_name !== expected) {
+        toast(`包名为 ${data.app.package_name}，与预期的 ${expected} 不符，已作为独立应用保存`, 'error')
+      } else {
+        toast('上传成功', 'success')
+      }
     },
     onError: (err) => toast(getErrorMessage(err, '上传失败'), 'error'),
   })
@@ -119,11 +126,13 @@ export default function UploadPage() {
           </div>
           <div className="flex gap-4">
             <div className="w-16 h-16 rounded-lg bg-gradient-to-br from-primary/20 to-purple-500/20 flex items-center justify-center shrink-0">
-              {result.app.icon_path ? (
-                <img src={appsService.getIconUrl(result.app.id)} alt={result.app.name} className="w-12 h-12 object-contain rounded-md" />
-              ) : (
-                <span className="text-xl font-bold text-primary">{result.app.name.charAt(0)}</span>
-              )}
+              <div className="w-12 h-12 flex items-center justify-center">
+                <AppIcon
+                  src={result.app.icon_path ? appsService.getIconUrl(result.app.id) : undefined}
+                  name={result.app.name}
+                  letterClassName="text-xl font-bold text-primary"
+                />
+              </div>
             </div>
             <div className="flex-1 min-w-0 space-y-1 text-sm">
               <p className="text-text-primary">应用名称：{result.app.name}</p>

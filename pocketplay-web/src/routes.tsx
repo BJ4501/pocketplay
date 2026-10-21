@@ -3,6 +3,7 @@ import { Suspense, lazy } from 'react'
 import { AuthGuard } from '@/components/AuthGuard'
 import { AccessGuard } from '@/components/AccessGuard'
 import { Spinner } from '@/components/Spinner'
+import { MobileSidebar } from '@/components/MobileSidebar'
 
 // Lazy load pages for code splitting
 const HomePage = lazy(() => import('@/pages/HomePage'))
@@ -81,6 +82,9 @@ export default function AppRoutes() {
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
+
+      {/* 全局移动端侧栏：需要路由上下文（内含 Link），因此挂在 BrowserRouter 内 */}
+      <MobileSidebar />
     </BrowserRouter>
   )
 }

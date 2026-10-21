@@ -6,6 +6,7 @@ import { getErrorMessage } from '@/utils/helpers'
 import { MainLayout } from '@/layouts/MainLayout'
 import { triggerDownload } from '@/utils/download'
 import { Spinner } from '@/components/Spinner'
+import { AppIcon } from '@/components/AppIcon'
 import { formatFileSize, formatDate, parsePermissions } from '@/utils/format'
 import { ArrowLeft, Download, CheckCircle } from 'lucide-react'
 
@@ -57,7 +58,10 @@ export default function AppDetailPage() {
     )
   }
 
-  const defaultVersion = app.versions?.find((v) => v.id === app.default_version_id)
+  // 与列表接口的 display_version 规则一致：默认版本缺失时回退到 versionCode 最大的版本
+  // （后端已按 version_code 倒序返回，首个即最新）
+  const defaultVersion =
+    app.versions?.find((v) => v.id === app.default_version_id) ?? app.versions?.[0]
   const perms = defaultVersion ? parsePermissions(defaultVersion.permissions) : []
 
   return (
@@ -76,17 +80,13 @@ export default function AppDetailPage() {
         <div className="flex gap-4 md:gap-6 md:items-start">
           {/* Icon */}
           <div className="w-20 h-20 md:w-28 md:h-28 rounded-2xl bg-gradient-to-br from-primary/20 to-purple-500/20 flex items-center justify-center shrink-0">
-            {app.icon_path ? (
-              <img
-                src={appsService.getIconUrl(app.id)}
-                alt={app.name}
-                className="object-contain w-14 h-14 md:w-20 md:h-20"
+            <div className="w-14 h-14 md:w-20 md:h-20 flex items-center justify-center">
+              <AppIcon
+                src={app.icon_path ? appsService.getIconUrl(app.id) : undefined}
+                name={app.name}
+                letterClassName="w-full h-full text-xl md:text-3xl rounded-xl bg-primary flex items-center justify-center text-white font-bold"
               />
-            ) : (
-              <div className="w-14 h-14 md:w-20 md:h-20 text-xl md:text-3xl rounded-xl bg-primary flex items-center justify-center text-white font-bold">
-                {app.name.charAt(0)}
-              </div>
-            )}
+            </div>
           </div>
 
           {/* Info */}
@@ -163,15 +163,11 @@ export default function AppDetailPage() {
                   <div className="flex items-center gap-3 flex-1 min-w-0">
                     {/* Version icon（优先用该版本自己的图标） */}
                     <div className="w-11 h-11 rounded-md bg-surface border border-border flex items-center justify-center shrink-0 p-1">
-                      {version.icon_path ? (
-                        <img
-                          src={appsService.getVersionIconUrl(app.id, version.id)}
-                          alt={`${app.name} v${version.version_name}`}
-                          className="w-full h-full object-contain"
-                        />
-                      ) : (
-                        <span className="text-sm font-bold text-primary">{app.name.charAt(0)}</span>
-                      )}
+                      <AppIcon
+                        src={version.icon_path ? appsService.getVersionIconUrl(app.id, version.id) : undefined}
+                        name={app.name}
+                        letterClassName="text-sm font-bold text-primary"
+                      />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
