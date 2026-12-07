@@ -23,33 +23,33 @@ runs:
       with:
         node-version: ${{ inputs.node-version }}
         cache: yarn
-        cache-dependency-path: pocketplay-web/yarn.lock
+        cache-dependency-path: web/yarn.lock
 
     - name: 配置 Go
       uses: actions/setup-go@v5
       with:
         go-version: ${{ inputs.go-version }}
-        cache-dependency-path: pocketplay-server/go.sum
+        cache-dependency-path: server/go.sum
 
     - name: 安装前端依赖
       shell: bash
-      working-directory: pocketplay-web
+      working-directory: web
       run: yarn install --frozen-lockfile
 
     - name: 前端代码检查 (oxlint)
       if: inputs.run-lint == 'true'
       shell: bash
-      working-directory: pocketplay-web
+      working-directory: web
       run: yarn lint
 
     - name: 构建前端产物
       shell: bash
-      working-directory: pocketplay-web
+      working-directory: web
       run: yarn build
 
     - name: Go 格式检查 (gofmt)
       shell: bash
-      working-directory: pocketplay-server
+      working-directory: server
       run: |
         unformatted=$(gofmt -l .)
         if [ -n "$unformatted" ]; then
@@ -60,19 +60,19 @@ runs:
 
     - name: Go 静态检查 (go vet)
       shell: bash
-      working-directory: pocketplay-server
+      working-directory: server
       run: go vet ./...
 
     - name: Go 单元测试 (go test)
       shell: bash
-      working-directory: pocketplay-server
+      working-directory: server
       run: go test ./...
 
     - name: 复制前端 dist 到后端目录
       shell: bash
-      run: cp -r pocketplay-web/dist pocketplay-server/dist
+      run: cp -r web/dist server/dist
 
     - name: 编译后端二进制
       shell: bash
-      working-directory: pocketplay-server
+      working-directory: server
       run: CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o pocketplay-server .

@@ -122,7 +122,7 @@ var frontendDistPath string
 func init() {
 	// 按优先级探测前端 dist 目录
 	candidates := []string{
-		"../pocketplay-web/dist",
+		"../web/dist",
 		"dist",
 		"./dist",
 	}

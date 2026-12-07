@@ -68,7 +68,7 @@ flowchart LR
 
 ```
 pocketplay/
-├── pocketplay-server/          Go 后端（module: pocketplay-server，Go 1.26）
+├── server/                     Go 后端（module: pocketplay-server，Go 1.26）
 │   ├── main.go                 入口：配置 → 建目录 → 初始化 DB → JWT 密钥 → 种子管理员
 │   │                           → 注册路由 → http.Server → 优雅关闭
 │   ├── config/config.go        从环境变量读取 Config（无配置文件）
@@ -90,7 +90,7 @@ pocketplay/
 │   │   └── icon_store.go       图标落盘 + 魔数判扩展名
 │   ├── utils/                  constants · response · path（路径安全）· jwt · token
 │   └── data/                   运行时数据（DB、uploads/apk、uploads/icons），已 gitignore
-├── pocketplay-web/             React 19 + TS 6 + Vite 8 + Tailwind 4 + Jotai + TanStack Query
+├── web/                        React 19 + TS 6 + Vite 8 + Tailwind 4 + Jotai + TanStack Query
 │   ├── vite.config.ts          别名 @/ · /api 代理 :8080 · VitePWA 配置
 │   └── src/
 │       ├── App.tsx             Provider 装配：QueryClientProvider → JotaiProvider → AuthProvider
@@ -601,7 +601,7 @@ sequenceDiagram
 
 ### 7.1 常用命令
 
-后端（在 `pocketplay-server/` 下执行）：
+后端（在 `server/` 下执行）：
 
 ```bash
 go run .                                        # 开发运行，监听 :8080
@@ -611,7 +611,7 @@ go test ./...                                   # 单元测试
 CGO_ENABLED=0 go build -o pocketplay-server .   # 生产构建（sqlite 驱动为纯 Go，无需 CGO）
 ```
 
-前端（在 `pocketplay-web/` 下执行）：
+前端（在 `web/` 下执行）：
 
 ```bash
 yarn install --frozen-lockfile   # 包管理器统一用 yarn（Dockerfile / Makefile / CI 都是）
@@ -623,12 +623,12 @@ yarn lint                        # oxlint（不是 eslint）
 整体：
 
 ```bash
-make build          # 构建前端 → 拷 dist 到 pocketplay-server/dist → 编译后端
+make build          # 构建前端 → 拷 dist 到 server/dist → 编译后端
 make dev            # 后端(后台) + 前端(前台) 一起起
 docker compose up -d
 ```
 
-本地联调时前后端分开跑：先 `go run .`，再 `yarn dev`，浏览器访问 5173。后端启动时会按 `../pocketplay-web/dist` → `dist` → `./dist` 顺序探测前端产物；都没找到时，非 `/api/` 路径返回 404 JSON，这是**正常的开发态行为**。
+本地联调时前后端分开跑：先 `go run .`，再 `yarn dev`，浏览器访问 5173。后端启动时会按 `../web/dist` → `dist` → `./dist` 顺序探测前端产物；都没找到时，非 `/api/` 路径返回 404 JSON，这是**正常的开发态行为**。
 
 **验证改动的最低标准**：`go build ./...` + `go vet ./...` + `go test ./...` + `yarn build` + `yarn lint`，以及手动请求相关接口。后端有单元测试（`path_test.go` / `storage_migrate_test.go` / `schema_fix_test.go` / `apk_parser_test.go` / `axml_builder_test.go`，以及 `middleware/authenticate_test.go`、`handlers/versions_test.go` 两组 httptest），前端暂无测试。需要可上传的测试 APK 时：`GEN_FIXTURE_APK=/tmp/x.apk GEN_FIXTURE_PACKAGE=com.foo.bar go test ./services/ -run TestGenerateFixtureAPK`。
 
@@ -637,7 +637,7 @@ docker compose up -d
 | 场景 | 命令 | 产物 |
 |------|------|------|
 | 本地开发 | `make dev` 或分别 `go run .` + `yarn dev` | 后端 `:8080`、前端 `:5173`（`/api` 自动代理到 8080） |
-| 本地完整构建 | `make build` | 前端 `dist` → 拷到 `pocketplay-server/dist` → `CGO_ENABLED=0` 静态编译 |
+| 本地完整构建 | `make build` | 前端 `dist` → 拷到 `server/dist` → `CGO_ENABLED=0` 静态编译 |
 | 容器部署 | `docker compose up -d` | Alpine 镜像，数据卷 `pocketplay_data:/app/data` |
 
 ### 7.3 Docker 三阶段
@@ -650,7 +650,7 @@ flowchart LR
 
 要点：
 
-- **前端产物是拷进镜像的，不是 `go:embed` 的**。运行时按 `../pocketplay-web/dist` → `dist` → `./dist` 顺序探测。
+- **前端产物是拷进镜像的，不是 `go:embed` 的**。运行时按 `../web/dist` → `dist` → `./dist` 顺序探测。
 - `-trimpath -ldflags="-s -w"` 去掉构建机绝对路径与调试符号，减小体积。
 - 健康检查依赖 `/api/settings/public`（白名单接口，`login_required` 模式下也可访问）。
 - 镜像**不设置 `JWT_SECRET`**：留空时后端随机生成并持久化到数据卷。仅多实例共享 token 时才需显式注入。
@@ -723,7 +723,7 @@ flowchart LR
 
 ## 10. 常见陷阱
 
-- `pocketplay-server/data/` 整个目录被 gitignore，**不要提交数据库或上传文件**；也不要在代码中假设它已存在（`main.go` 会 `MkdirAll`）。
+- `server/data/` 整个目录被 gitignore，**不要提交数据库或上传文件**；也不要在代码中假设它已存在（`main.go` 会 `MkdirAll`）。
 - Go 版本以 `go.mod` 与 `Dockerfile` 为准（1.26）。
 - 前端包管理器**只用 yarn**（`yarn.lock` 是唯一锁文件）。**加依赖必须用 `yarn add`**：用 `npm install` 会生成 `package-lock.json` 且不更新 `yarn.lock`，冻结安装会直接失败。
 - CORS 默认 `*`（可用 `CORS_ALLOW_ORIGIN` 收紧），生产环境应显式配置。
@@ -778,5 +778,5 @@ flowchart LR
 | [`docs/CODE_REVIEW.md`](./docs/CODE_REVIEW.md) | 架构审查报告：P0 问题清单与逐模块分析 |
 | [`docs/todo.md`](./docs/todo.md) | 推迟的 P2 项与关联重构（多数已完成） |
 | [`docs/ui/UI_DESIGN_README.md`](./docs/ui/UI_DESIGN_README.md) | 设计系统、颜色令牌、各页面布局；原型源文件为 `docs/ui/selfappstore.pen` |
-| [`pocketplay-server/README.md`](./pocketplay-server/README.md) | 后端 API 总览与 curl 示例（访问模式取值以代码为准） |
-| [`pocketplay-web/README.md`](./pocketplay-web/README.md) | 前端说明 |
+| [`server/README.md`](./server/README.md) | 后端 API 总览与 curl 示例（访问模式取值以代码为准） |
+| [`web/README.md`](./web/README.md) | 前端说明 |

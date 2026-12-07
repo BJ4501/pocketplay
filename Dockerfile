@@ -1,21 +1,21 @@
 # Multi-stage build for PocketPlay
-# Stage 1: Build frontend (cd pocketplay-web && yarn install && yarn build)
+# Stage 1: Build frontend (cd web && yarn install && yarn build)
 FROM --platform=$BUILDPLATFORM node:22-alpine AS frontend-builder
-WORKDIR /app/pocketplay-web
-COPY pocketplay-web/package.json pocketplay-web/yarn.lock ./
+WORKDIR /app/web
+COPY web/package.json web/yarn.lock ./
 RUN yarn install --frozen-lockfile
-COPY pocketplay-web/ ./
+COPY web/ ./
 RUN yarn build
 
-# Stage 2: Build backend (cp dist → pocketplay-server/dist, then go build)
+# Stage 2: Build backend (cp dist → server/dist, then go build)
 FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS backend-builder
 ARG TARGETOS
 ARG TARGETARCH
-WORKDIR /app/pocketplay-server
-COPY pocketplay-server/go.mod pocketplay-server/go.sum ./
+WORKDIR /app/server
+COPY server/go.mod server/go.sum ./
 RUN go mod download
-COPY pocketplay-server/ ./
-COPY --from=frontend-builder /app/pocketplay-web/dist ./dist
+COPY server/ ./
+COPY --from=frontend-builder /app/web/dist ./dist
 # -trimpath 去掉构建机绝对路径，-ldflags="-s -w" 去掉调试符号与 DWARF，减小体积
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags="-s -w" -o pocketplay-server .
 
@@ -23,8 +23,8 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldfl
 FROM alpine:3.21
 RUN apk add --no-cache ca-certificates tzdata wget
 WORKDIR /app
-COPY --from=backend-builder /app/pocketplay-server/pocketplay-server .
-COPY --from=backend-builder /app/pocketplay-server/dist ./dist
+COPY --from=backend-builder /app/server/pocketplay-server .
+COPY --from=backend-builder /app/server/dist ./dist
 
 # 以非 root 用户运行，降低容器逃逸放大面并避免挂载卷时宿主机权限混乱。
 # chown 需在声明 VOLUME 之前完成，命名卷首次创建时才会继承 app 的属主。

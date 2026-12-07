@@ -78,13 +78,13 @@ docker compose up -d
 
 **后端：**
 ```bash
-cd pocketplay-server
+cd server
 go run .
 ```
 
 **前端：**
 ```bash
-cd pocketplay-web
+cd web
 yarn install --frozen-lockfile
 yarn dev
 ```
@@ -95,16 +95,16 @@ yarn dev
 
 ```bash
 # 先构建前端
-cd pocketplay-web && yarn install --frozen-lockfile && yarn build
+cd web && yarn install --frozen-lockfile && yarn build
 # 将前端产物放到后端目录（后端会从 dist/ 提供静态资源）
-cp -r dist ../pocketplay-server/dist
+cp -r dist ../server/dist
 # 再构建后端
-cd ../pocketplay-server && CGO_ENABLED=0 go build -o pocketplay-server .
-# 启动（需保证 dist/ 与二进制在同一目录，或存在 ../pocketplay-web/dist）
+cd ../server && CGO_ENABLED=0 go build -o pocketplay-server .
+# 启动（需保证 dist/ 与二进制在同一目录，或存在 ../web/dist）
 ./pocketplay-server
 ```
 
-> 说明：当前后端在运行时从磁盘 `dist/` 目录提供前端静态资源（按 `../pocketplay-web/dist` → `dist` → `./dist` 顺序探测），尚未使用 `go:embed` 打成真正的单文件。
+> 说明：当前后端在运行时从磁盘 `dist/` 目录提供前端静态资源（按 `../web/dist` → `dist` → `./dist` 顺序探测），尚未使用 `go:embed` 打成真正的单文件。
 
 ## 默认账户
 
@@ -143,7 +143,7 @@ cd ../pocketplay-server && CGO_ENABLED=0 go build -o pocketplay-server .
 
 ```
 PocketPlay/
-├── pocketplay-server/      # Go 后端
+├── server/                 # Go 后端
 │   ├── main.go             # 入口
 │   ├── config/             # 配置
 │   ├── database/           # 数据库初始化
@@ -152,7 +152,7 @@ PocketPlay/
 │   ├── handlers/           # API 处理器
 │   ├── middleware/         # 认证/访问控制中间件
 │   └── utils/              # JWT/响应工具
-├── pocketplay-web/         # React 前端
+├── web/                    # React 前端
 │   └── src/
 │       ├── pages/          # 页面组件
 │       ├── components/     # 通用组件
