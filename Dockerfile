@@ -21,20 +21,22 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldfl
 
 # Stage 3: Runtime (./pocketplay-server)
 FROM alpine:3.21
-RUN apk add --no-cache ca-certificates tzdata wget
+RUN apk add --no-cache ca-certificates tzdata wget su-exec
 WORKDIR /app
 COPY --from=backend-builder /app/server/pocketplay-server .
 COPY --from=backend-builder /app/server/dist ./dist
+COPY docker-entrypoint.sh /app/docker-entrypoint.sh
 
-# 以非 root 用户运行，降低容器逃逸放大面并避免挂载卷时宿主机权限混乱。
-# chown 需在声明 VOLUME 之前完成，命名卷首次创建时才会继承 app 的属主。
-RUN addgroup -S app && adduser -S -G app app \
-  && mkdir -p data/uploads/apk data/uploads/icons \
-  && chown -R app:app /app
-USER app
+# 兼容 Windows 检出可能带来的 CRLF，并赋予执行权限；
+# 容器启动后由 docker-entrypoint.sh 依据 PUID/PGID（默认 1000:1000）修正数据目录权限并降权运行。
+RUN sed -i 's/\r$//' /app/docker-entrypoint.sh \
+  && chmod +x /app/docker-entrypoint.sh \
+  && mkdir -p data/uploads/apk data/uploads/icons
 
 EXPOSE 8080
 ENV PORT=8080
+ENV PUID=1000
+ENV PGID=1000
 ENV DB_PATH=data/pocketplay.db
 ENV UPLOAD_DIR=data/uploads
 ENV SITE_NAME=PocketPlay
@@ -47,4 +49,4 @@ VOLUME ["/app/data"]
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
   CMD wget --quiet --tries=1 --spider http://localhost:8080/api/settings/public || exit 1
 
-ENTRYPOINT ["./pocketplay-server"]
+ENTRYPOINT ["/app/docker-entrypoint.sh"]

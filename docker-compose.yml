@@ -12,6 +12,8 @@ services:
       - pocketplay_data:/app/data
     environment:
       - TZ=Asia/Shanghai
+      - PUID=1000
+      - PGID=1000
       - PORT=8080
       - DB_PATH=data/pocketplay.db
       - UPLOAD_DIR=data/uploads

@@ -394,7 +394,7 @@ flowchart TD
 | SQL 通配符注入搜索 | `escapeLike` 转义 `%` `_` `\`，配合 `ESCAPE '\'` | `handlers/apps.go` |
 | 下载计数并发丢失更新 | `UpdateColumn("downloads", gorm.Expr("downloads + 1"))` 原子自增 | `handlers/auth.go` |
 | 响应头注入 | 文件名清洗 + RFC 5987 `filename*`（中文名正确显示） | `handlers/auth.go` |
-| 容器逃逸放大面 | Alpine 镜像以非 root 用户 `app` 运行 | `Dockerfile` |
+| 容器逃逸放大面 | Alpine 镜像通过 `docker-entrypoint.sh` + `su-exec` 按 `PUID`/`PGID`（默认 `1000:1000`）降权运行 | `Dockerfile` |
 | 系统失管 | 不能删除 / 降级自己，也不能删除 / 降级最后一个管理员 | `handlers/auth.go` |
 | SQLite 并发写锁 | `foreign_keys(1)` + `journal_mode(WAL)` + `busy_timeout(5000)` | `database/database.go` |
 | 同包名并发上传竞态 | 按包名的 `sync.Map` 互斥锁串行化落盘与事务 | `handlers/apps.go` |

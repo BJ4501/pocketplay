@@ -39,6 +39,8 @@ services:
       - pocketplay_data:/app/data
     environment:
       - TZ=Asia/Shanghai
+      - PUID=1000
+      - PGID=1000
       - SITE_NAME=PocketPlay
       - ACCESS_MODE=public
       # 可选：指定首次启动时管理员初始密码；留空则自动生成并在日志中打印一次
@@ -49,7 +51,7 @@ volumes:
   pocketplay_data:
 ```
 
-> 如需锁定版本，可将 `latest` 替换为具体版本号（例如 `ghcr.io/bj4501/pocketplay:1.0.0`）；如需将数据直接存放在宿主机指定目录（便于 NAS 备份），可将 `pocketplay_data:/app/data` 替换为 `./data:/app/data`（请确保宿主机目录对容器内非 root 用户可写）。
+> 如需锁定版本，可将 `latest` 替换为具体版本号（例如 `ghcr.io/bj4501/pocketplay:0.1.0`）；如需将数据直接存放在宿主机指定目录（如 NAS 路径 `/vol2/1000/Docker/pocketplay/data:/app/data`），直接替换 `volumes` 映射并按宿主机用户设置 `PUID`/`PGID`（默认 `1000:1000`）即可，无需手动调整目录权限（此时可删去底部的 `volumes: pocketplay_data:` 声明）。
 
 2. 启动服务：
 
@@ -131,6 +133,8 @@ cd ../server && CGO_ENABLED=0 go build -o pocketplay-server .
 | 变量 | 默认值 | 说明 |
 |------|--------|------|
 | PORT | 8080 | 服务端口 |
+| PUID | 1000 | Docker 容器运行用户 UID（启动时自动修正 `/app/data` 权限并降权运行） |
+| PGID | 1000 | Docker 容器运行用户组 GID |
 | DB_PATH | data/pocketplay.db | SQLite 数据库路径 |
 | UPLOAD_DIR | data/uploads | APK 文件上传目录 |
 | SITE_NAME | PocketPlay | 站点名称（仅首次启动作为初始值，之后以数据库设置为准） |
