@@ -1,6 +1,6 @@
 # Multi-stage build for PocketPlay
 # Stage 1: Build frontend (cd pocketplay-web && yarn install && yarn build)
-FROM node:22-alpine AS frontend-builder
+FROM --platform=$BUILDPLATFORM node:22-alpine AS frontend-builder
 WORKDIR /app/pocketplay-web
 COPY pocketplay-web/package.json pocketplay-web/yarn.lock ./
 RUN yarn install --frozen-lockfile
@@ -8,14 +8,16 @@ COPY pocketplay-web/ ./
 RUN yarn build
 
 # Stage 2: Build backend (cp dist → pocketplay-server/dist, then go build)
-FROM golang:1.26-alpine AS backend-builder
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS backend-builder
+ARG TARGETOS
+ARG TARGETARCH
 WORKDIR /app/pocketplay-server
 COPY pocketplay-server/go.mod pocketplay-server/go.sum ./
 RUN go mod download
 COPY pocketplay-server/ ./
 COPY --from=frontend-builder /app/pocketplay-web/dist ./dist
 # -trimpath 去掉构建机绝对路径，-ldflags="-s -w" 去掉调试符号与 DWARF，减小体积
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o pocketplay-server .
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags="-s -w" -o pocketplay-server .
 
 # Stage 3: Runtime (./pocketplay-server)
 FROM alpine:3.21

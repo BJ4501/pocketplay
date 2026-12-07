@@ -1,61 +1,53 @@
-name: Build PocketPlay
-description: Build PocketPlay frontend, backend binary, and optionally Docker image
+name: 构建与检查 PocketPlay
+description: 执行前端 lint/构建、后端代码检查/测试与二进制编译
 
 inputs:
   run-lint:
-    description: Run frontend lint (oxlint)
+    description: 是否执行前端 lint（oxlint）
     required: false
     default: 'true'
-  build-docker:
-    description: Build Docker image
-    required: false
-    default: 'false'
-  docker-tag:
-    description: Docker image tag (used when build-docker is true)
-    required: false
-    default: pocketplay
   node-version:
-    description: Node.js version
+    description: Node.js 版本
     required: false
     default: '22'
   go-version:
-    description: Go version
+    description: Go 版本
     required: false
     default: '1.26'
 
 runs:
   using: composite
   steps:
-    - name: Setup Node.js
+    - name: 配置 Node.js
       uses: actions/setup-node@v4
       with:
         node-version: ${{ inputs.node-version }}
         cache: yarn
         cache-dependency-path: pocketplay-web/yarn.lock
 
-    - name: Setup Go
+    - name: 配置 Go
       uses: actions/setup-go@v5
       with:
         go-version: ${{ inputs.go-version }}
         cache-dependency-path: pocketplay-server/go.sum
 
-    - name: Install frontend dependencies
+    - name: 安装前端依赖
       shell: bash
       working-directory: pocketplay-web
       run: yarn install --frozen-lockfile
 
-    - name: Lint frontend
+    - name: 前端代码检查 (oxlint)
       if: inputs.run-lint == 'true'
       shell: bash
       working-directory: pocketplay-web
       run: yarn lint
 
-    - name: Build frontend
+    - name: 构建前端产物
       shell: bash
       working-directory: pocketplay-web
       run: yarn build
 
-    - name: Go format check (gofmt)
+    - name: Go 格式检查 (gofmt)
       shell: bash
       working-directory: pocketplay-server
       run: |
@@ -66,26 +58,21 @@ runs:
           exit 1
         fi
 
-    - name: Go vet
+    - name: Go 静态检查 (go vet)
       shell: bash
       working-directory: pocketplay-server
       run: go vet ./...
 
-    - name: Go test
+    - name: Go 单元测试 (go test)
       shell: bash
       working-directory: pocketplay-server
       run: go test ./...
 
-    - name: Copy frontend dist to backend
+    - name: 复制前端 dist 到后端目录
       shell: bash
       run: cp -r pocketplay-web/dist pocketplay-server/dist
 
-    - name: Build backend
+    - name: 编译后端二进制
       shell: bash
       working-directory: pocketplay-server
       run: CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o pocketplay-server .
-
-    - name: Build Docker image
-      if: inputs.build-docker == 'true'
-      shell: bash
-      run: docker build -t ${{ inputs.docker-tag }}:${{ github.sha }} -t ${{ inputs.docker-tag }}:latest .

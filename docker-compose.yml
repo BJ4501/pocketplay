@@ -1,19 +1,24 @@
 services:
   pocketplay:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: ghcr.io/bj4501/pocketplay:latest
+    # 如需从本地源码构建，请注释掉上方 image 并取消下方 build 注释，再执行 docker compose up -d --build
+    # build:
+    #   context: .
+    #   dockerfile: Dockerfile
     container_name: pocketplay
     ports:
       - "8080:8080"
     volumes:
       - pocketplay_data:/app/data
     environment:
+      - TZ=Asia/Shanghai
       - PORT=8080
       - DB_PATH=data/pocketplay.db
       - UPLOAD_DIR=data/uploads
       - SITE_NAME=PocketPlay
       - ACCESS_MODE=public
+      # 首次启动自动创建 admin 账号的初始密码；留空时随机生成并仅在首次启动日志中打印一次
+      # - ADMIN_PASSWORD=your-strong-password
       # 不设置 JWT_SECRET：留空时后端会随机生成并持久化到数据卷。
       # 仅当需要多实例共享 token 时，才取消注释并填入自己的强随机密钥。
       # - JWT_SECRET=<your-strong-random-secret>

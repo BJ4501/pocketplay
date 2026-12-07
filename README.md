@@ -22,13 +22,57 @@
 
 ## 快速开始
 
-### 方式一：Docker（推荐）
+### 方式一：Docker Compose（推荐）
+
+镜像自动构建并发布至 GitHub Container Registry（GHCR），同时支持 `linux/amd64` 与 `linux/arm64`（适配常见 x86 服务器与 ARM NAS 设备），无需克隆仓库即可直接部署。
+
+1. 新建目录并创建 `docker-compose.yml`：
+
+```yaml
+services:
+  pocketplay:
+    image: ghcr.io/bj4501/pocketplay:latest
+    container_name: pocketplay
+    ports:
+      - "8080:8080"
+    volumes:
+      - pocketplay_data:/app/data
+    environment:
+      - TZ=Asia/Shanghai
+      - SITE_NAME=PocketPlay
+      - ACCESS_MODE=public
+      # 可选：指定首次启动时管理员初始密码；留空则自动生成并在日志中打印一次
+      # - ADMIN_PASSWORD=your-strong-password
+    restart: unless-stopped
+
+volumes:
+  pocketplay_data:
+```
+
+> 如需锁定版本，可将 `latest` 替换为具体版本号（例如 `ghcr.io/bj4501/pocketplay:1.0.0`）；如需将数据直接存放在宿主机指定目录（便于 NAS 备份），可将 `pocketplay_data:/app/data` 替换为 `./data:/app/data`（请确保宿主机目录对容器内非 root 用户可写）。
+
+2. 启动服务：
 
 ```bash
 docker compose up -d
 ```
 
-访问 http://localhost:8080
+3. 获取管理员初始密码（若未设置 `ADMIN_PASSWORD`）：
+
+```bash
+docker compose logs pocketplay
+```
+
+4. 浏览器访问 http://localhost:8080 即可使用。
+
+**升级到最新版本：**
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+> 如需从本地源码自行构建镜像，可克隆仓库后取消根目录 `docker-compose.yml` 中的 `build` 注释并执行 `docker compose up -d --build`。
 
 ### 方式二：本地开发
 
@@ -41,8 +85,8 @@ go run .
 **前端：**
 ```bash
 cd pocketplay-web
-npm install
-npm run dev
+yarn install --frozen-lockfile
+yarn dev
 ```
 
 前端开发服务器运行在 http://localhost:5173，自动代理 API 到后端 8080 端口。
@@ -51,11 +95,11 @@ npm run dev
 
 ```bash
 # 先构建前端
-cd pocketplay-web && npm install && npm run build
+cd pocketplay-web && yarn install --frozen-lockfile && yarn build
 # 将前端产物放到后端目录（后端会从 dist/ 提供静态资源）
 cp -r dist ../pocketplay-server/dist
 # 再构建后端
-cd ../pocketplay-server && go build -o pocketplay-server .
+cd ../pocketplay-server && CGO_ENABLED=0 go build -o pocketplay-server .
 # 启动（需保证 dist/ 与二进制在同一目录，或存在 ../pocketplay-web/dist）
 ./pocketplay-server
 ```

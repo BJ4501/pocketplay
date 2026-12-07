@@ -111,8 +111,8 @@ pocketplay/
 │       └── utils/              constants · format · helpers · download
 ├── docs/                       DEVELOPMENT_PLAN.md · CODE_REVIEW.md · todo.md · ui/（设计系统与 .pen 原型）
 ├── .github/
-│   ├── workflows/build.yml     Build 工作流（push main / PR 自动触发，也可手动触发）
-│   └── actions/build/action.yml  复合 Action：lint → 构建 → gofmt/vet/test → 可选 Docker
+│   ├── workflows/build.yml     CI & GHCR 发布工作流（push master / PR 跑门禁，推送 master 上的 v* tag 构建多架构镜像并推 GHCR）
+│   └── actions/build/action.yml  复合 Action：yarn lint / build → gofmt / vet / test → 后端编译
 ├── agents.md                   本文（架构 + 开发约定）
 ├── Dockerfile                  三阶段：node:22 构建前端 → golang:1.26 编译后端 → alpine 运行
 ├── docker-compose.yml          单服务，数据卷 pocketplay_data → /app/data
@@ -657,9 +657,11 @@ flowchart LR
 
 ### 7.4 CI
 
-`.github/workflows/build.yml` 在 push 到 `main` 与 PR 时自动触发（只做 lint/构建/测试，不构建镜像、不上传产物），也可手动触发（`workflow_dispatch`，可选构建 Docker 与上传产物），复用 `.github/actions/build` 复合 Action，串行执行：
+`.github/workflows/build.yml` 在 push 到 `master`、向 `master` 提 PR、或推送 `v*` 标签时自动触发（也支持 `workflow_dispatch` 手动触发并可选推镜像）：
 
-`yarn install --frozen-lockfile` → `yarn lint`（oxlint）→ `yarn build` → `gofmt -l` 检查 → `go vet ./...` → `go test ./...` → 拷贝 dist → 后端编译 →（可选）构建 Docker 镜像 → 上传两个 artifact。
+1. **`build` 任务**：复用 `.github/actions/build` 复合 Action，串行执行 `yarn install --frozen-lockfile` → `yarn lint`（oxlint）→ `yarn build` → `gofmt -l` 检查 → `go vet ./...` → `go test ./...` → 拷贝 dist → 后端编译。
+2. **`publish` 任务**（仅在推送 `v*` 标签或手动勾选 `push_image` 时运行，依赖 `build` 通过）：校验该 tag 提交位于 `master` 分支后，使用 Docker Buildx 构建 `linux/amd64,linux/arm64` 多架构镜像并推送至 GHCR（`ghcr.io/<owner>/<repo>`），自动按 semver 生成版本标签与 `latest`（预发布标签不覆盖 `latest`）。
+3. **`release` 任务**（仅在 `push` `v*` 标签且 `publish` 成功后运行，手动触发不执行）：使用 `gh release create` 自动创建 GitHub Release，附带该版本镜像拉取命令与自动生成的变更日志（含 `-` 的预发布标签自动标记为 Pre-release）。
 
 **注意**：CI 里的 `gofmt` 检查是**卡口**，格式不规范会直接失败。提交前先跑 `gofmt -w .`。
 
@@ -763,7 +765,6 @@ flowchart LR
 5. **前端无测试** —— 后端有少量 Go 单元测试，前端目前没有。
 6. **无数据库迁移脚本** —— 依赖 `AutoMigrate`，删列 / 改类型这类变更无法自动完成。
 7. **单实例假设** —— `settingsCache` 与 `packageUploadLocks` 都是进程内状态，多实例部署会不一致。
-8. **`README.md` 的快速开始仍写 `npm install`** —— 与实际的全链路 yarn 冻结安装冲突，属待修正的文档问题。
 
 ---
 
@@ -772,7 +773,7 @@ flowchart LR
 | 文档 | 内容 |
 |------|------|
 | **`agents.md`（本文）** | 架构 + 开发约定的唯一权威文档 |
-| [`README.md`](./README.md) | 项目介绍与快速开始（注意其 `npm` 命令已过期，以 §7.1 为准） |
+| [`README.md`](./README.md) | 项目介绍与快速开始 |
 | [`docs/DEVELOPMENT_PLAN.md`](./docs/DEVELOPMENT_PLAN.md) | 需求、数据库、API、部署的完整设计方案（v2.2）。部分细节已与实现不一致，**以代码为准** |
 | [`docs/CODE_REVIEW.md`](./docs/CODE_REVIEW.md) | 架构审查报告：P0 问题清单与逐模块分析 |
 | [`docs/todo.md`](./docs/todo.md) | 推迟的 P2 项与关联重构（多数已完成） |

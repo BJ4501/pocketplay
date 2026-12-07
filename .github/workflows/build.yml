@@ -1,68 +1,138 @@
-name: Build
+name: 构建与发布 (GHCR)
 
 on:
-  # push / PR 自动跑 lint、gofmt、vet、test 作为门禁；手动触发可额外构建 Docker、上传产物
+  # push 到 master 或提 PR 时执行质量门禁（lint / gofmt / vet / test / build）
+  # 推送 v* 标签（且该标签提交位于 master 分支）时构建多架构 Docker 镜像并推送至 GHCR
   push:
-    branches: [main]
+    branches: [master]
+    tags: ['v*']
   pull_request:
+    branches: [master]
   workflow_dispatch:
     inputs:
-      run_lint:
-        description: Run frontend lint
-        type: boolean
-        default: true
-      build_docker:
-        description: Build Docker image
+      push_image:
+        description: 构建并推送 Docker 镜像至 GHCR
         type: boolean
         default: false
-      docker_tag:
-        description: Docker image name (without tag)
-        type: string
-        default: pocketplay
-      node_version:
-        description: Node.js version
-        type: string
-        default: '22'
-      go_version:
-        description: Go version
-        type: string
-        default: '1.26'
-      upload_artifacts:
-        description: Upload build artifacts
-        type: boolean
-        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   build:
-    name: Build PocketPlay
+    name: 代码检查与构建
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: 检出代码
         uses: actions/checkout@v4
 
-      - name: Build
+      - name: 执行构建与检查
         uses: ./.github/actions/build
-        # push / PR 事件没有 inputs，各项取默认值：始终 lint、不构建镜像
-        with:
-          run-lint: ${{ github.event_name != 'workflow_dispatch' || inputs.run_lint }}
-          build-docker: ${{ inputs.build_docker == true }}
-          docker-tag: ${{ inputs.docker_tag || 'pocketplay' }}
-          node-version: ${{ inputs.node_version || '22' }}
-          go-version: ${{ inputs.go_version || '1.26' }}
 
-      - name: Upload backend binary
-        if: inputs.upload_artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: pocketplay-server-${{ github.sha }}
-          path: pocketplay-server/pocketplay-server
-          retention-days: 7
+  publish:
+    name: 构建并推送 Docker 镜像至 GHCR
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.push_image == true)
+    runs-on: ubuntu-latest
 
-      - name: Upload frontend dist
-        if: inputs.upload_artifacts
-        uses: actions/upload-artifact@v4
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: 检出完整历史
+        uses: actions/checkout@v4
         with:
-          name: pocketplay-web-dist-${{ github.sha }}
-          path: pocketplay-web/dist
-          retention-days: 7
+          fetch-depth: 0
+
+      - name: 校验 Tag 位于 master 分支
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          git fetch origin master
+          if ! git merge-base --is-ancestor HEAD origin/master; then
+            echo "::error::Tag ${GITHUB_REF_NAME} 不在 master 分支上，终止推送至 GHCR。"
+            exit 1
+          fi
+
+      - name: 配置 QEMU (多架构支持)
+        uses: docker/setup-qemu-action@v3
+
+      - name: 配置 Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: 登录 GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 生成镜像标签与元数据
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,prefix=sha-
+
+      - name: 构建并推送多架构镜像
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  release:
+    name: 创建 GitHub Release
+    needs: publish
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: 创建 Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          REPO_LOWER="${GITHUB_REPOSITORY,,}"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release ${TAG} 已存在，跳过创建。"
+            exit 0
+          fi
+
+          NOTES=$(cat <<EOF
+          ### Docker 镜像
+
+          \`\`\`bash
+          docker pull ghcr.io/${REPO_LOWER}:${VERSION}
+          \`\`\`
+          EOF
+          )
+
+          ARGS=("$TAG" --title "$TAG" --notes "$NOTES" --generate-notes)
+          if [[ "$TAG" == *-* ]]; then
+            ARGS+=(--prerelease)
+          fi
+
+          gh release create "${ARGS[@]}"
