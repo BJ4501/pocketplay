@@ -1,18 +1,26 @@
 # Dependencies
 node_modules/
-pocketplay-web/node_modules/
+web/node_modules/
 
 # Build outputs
-pocketplay-server/pocketplay-server.exe
-pocketplay-server/pocketplay-server
-pocketplay-server/dist/
-pocketplay-web/dist/
+server/pocketplay-server.exe
+server/pocketplay-server
+server/server.exe
+server/server
+server/dist/
+web/dist/
 
 # Data files
-pocketplay-server/data/uploads/
-pocketplay-server/data/*.db
-pocketplay-server/data/*.db-journal
-pocketplay-server/data/*.db-wal
+server/data/uploads/
+server/data/*.db
+server/data/*.db-journal
+server/data/*.db-wal
+server/data/*.db-shm
+
+# Environment files
+.env
+.env.*
+!.env.example
 
 # AI 助手本地工作区（会话记忆等，属本机状态，不纳入版本控制）
 .workbuddy/

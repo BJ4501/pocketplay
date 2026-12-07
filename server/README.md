@@ -56,7 +56,7 @@ pocketplay-server/
 | 创建用户 | POST `/api/users`（管理员），支持指定角色 |
 | 修改角色 | PUT `/api/users/:id/role`（管理员），禁止降级自己或最后一个管理员 |
 | 删除用户 | DELETE `/api/users/:id`（管理员），禁止删除自己或最后一个管理员 |
-| 默认账号 | 首次启动自动创建 `admin / admin123` |
+| 默认账号 | 首次启动自动创建 `admin`（密码取自 `ADMIN_PASSWORD` 或随机生成） |
 
 ### 2. 应用浏览与下载
 
@@ -157,6 +157,7 @@ pocketplay-server/
 | `TOKEN_EXPIRE_HOURS` | `72` | JWT token 过期时间（小时） |
 | `DEBUG_APK` | `false` | APK 解析调试日志开关 |
 | `MAX_UPLOAD_SIZE` | `1073741824` | APK 上传大小上限（字节，默认 1 GiB；仅首次启动作为初始值，之后以数据库设置为准） |
+| `ADMIN_PASSWORD` | （留空随机生成） | 首次启动自动创建 `admin` 账号时的初始密码；未设置时随机生成并仅在启动日志打印一次 |
 
 ## 快速启动
 
@@ -172,9 +173,9 @@ go build -o pocketplay-server && ./pocketplay-server
 1. 创建数据库并迁移表结构
 2. 初始化默认系统配置（以启动环境变量为初始值）
 3. 若未设置 `JWT_SECRET`，随机生成一个并持久化到数据库
-4. 创建默认管理员账号 `admin / admin123`
+4. 创建默认管理员账号 `admin`（密码取自 `ADMIN_PASSWORD`，未设置则随机生成并在启动日志中打印一次）
 
-> **安全提醒**: 请在首次登录后立即修改默认管理员密码（前端「修改密码」入口或 `PUT /api/auth/password`）。`JWT_SECRET` 留空即可自动生成强随机密钥，无需手动设置；仅在多实例需要共享 token 时才显式配置。
+> **安全提醒**: 请在首次登录后立即修改管理员密码（前端「修改密码」入口或 `PUT /api/auth/password`）。`JWT_SECRET` 留空即可自动生成强随机密钥，无需手动设置；仅在多实例需要共享 token 时才显式配置。
 
 ## 数据模型
 
@@ -250,7 +251,7 @@ go build -o pocketplay-server && ./pocketplay-server
 ```bash
 curl -X POST http://localhost:8080/api/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"username": "admin", "password": "admin123"}'
+  -d '{"username": "admin", "password": "<your-password>"}'
 ```
 
 响应：
@@ -366,7 +367,7 @@ cd pocketplay-server && CGO_ENABLED=0 go build -o pocketplay-server .
 ## 安全注意事项
 
 - **JWT_SECRET**: 留空时自动随机生成并持久化，无需手动配置；仅多实例共享 token 时才显式设置为强随机字符串（切勿使用示例值）
-- **默认密码**: 首次启动创建的 `admin / admin123` 账号，请立即修改
+- **默认密码**: 首次启动创建的 `admin` 账号密码由 `ADMIN_PASSWORD` 指定或随机生成，请查看首次启动日志并在登录后立即修改
 - **CORS**: 当前为全源放行 (`*`)，生产环境应限制为前端实际域名白名单
 - **文件路径安全**: 图标服务内置路径检查，防止目录遍历攻击；下载文件名经过特殊字符清理
 - **访问模式**: `login_required` 模式下所有 `/api/` 请求强制 JWT 认证，适合内部应用商店场景

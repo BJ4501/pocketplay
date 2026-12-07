@@ -64,11 +64,13 @@ cd ../pocketplay-server && go build -o pocketplay-server .
 
 ## 默认账户
 
+首次启动且用户表为空时会自动创建管理员账号：
+
 | 用户名 | 密码 | 角色 |
 |--------|------|------|
-| admin | admin123 | 管理员 |
+| admin | 取自 `ADMIN_PASSWORD` 环境变量；未设置时随机生成 18 位十六进制密码，并**仅在首次启动日志中打印一次** | 管理员 |
 
-首次启动后请立即修改默认密码。
+首次登录后请立即修改密码（如使用 Docker 部署且未指定 `ADMIN_PASSWORD`，可通过 `docker compose logs` 查看首次生成的密码）。
 
 ## 功能特性
 
@@ -90,6 +92,7 @@ cd ../pocketplay-server && go build -o pocketplay-server .
 | SITE_NAME | PocketPlay | 站点名称（仅首次启动作为初始值，之后以数据库设置为准） |
 | ACCESS_MODE | public | 访问模式 (public / login_required)，仅首次启动作为初始值 |
 | MAX_UPLOAD_SIZE | 1073741824 | APK 上传大小上限（字节，默认 1 GiB），仅首次启动作为初始值 |
+| ADMIN_PASSWORD | (留空随机生成) | 首次启动自动创建 `admin` 账号时的初始密码；未设置时随机生成并仅打印一次 |
 | JWT_SECRET | (留空自动生成) | JWT 签名密钥；留空时随机生成并持久化到数据库，仅多实例共享 token 时才需显式设置 |
 
 ## 项目结构
